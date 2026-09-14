@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 
 /**
  * Quicken has no public third-party OAuth API.
- * Pachtfolio integrates via exported OFX / QFX / QIF / CSV files.
+ * Pacht Investments integrates via exported OFX / QFX / QIF / CSV files.
  */
 export class QuickenAdapter implements AccountingAdapter {
   name = "quicken-file-import";

@@ -26,7 +26,7 @@ export function CreateAccountForm() {
       <div className="space-y-2">
         <div className="flex items-center">
           <Label htmlFor="organizationName">Family or portfolio name</Label>
-          <HelpTip text="Example: The Pacht Family Properties. This is your private space in Pachtfolio." />
+          <HelpTip text="Example: The Pacht Family Properties. This is your private space in Pacht Investments." />
         </div>
         <Input
           id="organizationName"

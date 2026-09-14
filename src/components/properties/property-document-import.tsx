@@ -2,6 +2,7 @@ import { useRef, useState, useTransition, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { extractPropertyFromDocumentAction } from "@/server/actions/property-document-import";
 import type { ExtractedPropertyFields } from "@/lib/document-property-extract";
+import { APP_NAME } from "@/lib/brand";
 
 type Props = {
   onApply: (fields: ExtractedPropertyFields) => void;
@@ -50,7 +51,7 @@ export function PropertyDocumentImport({ onApply }: Props) {
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4">
       <h2 className="text-xl font-semibold">Import from a document</h2>
       <p className="mt-2 text-base text-[var(--muted-foreground)]">
-        Upload a closing statement, tax bill, lease, insurance page, or a clear scan. Pachtfolio
+        Upload a closing statement, tax bill, lease, insurance page, or a clear scan. {APP_NAME}{" "}
         reads the file on this server and suggests fields — it does not scrape Zillow or Redfin.
       </p>
       <input

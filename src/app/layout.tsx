@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
-import { Fraunces, Source_Sans_3 } from "next/font/google";
+import { Cormorant_Garamond, Outfit } from "next/font/google";
+import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import "./globals.css";
 
-const display = Fraunces({
+const display = Cormorant_Garamond({
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
   variable: "--font-display",
 });
 
-const body = Source_Sans_3({
+const body = Outfit({
   subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
   variable: "--font-body",
 });
 
 export const metadata: Metadata = {
-  title: "Pachtfolio — Family Property Portfolio",
-  description:
-    "A calm, simple place for families to manage every property, document, reminder, and contact.",
+  title: `${APP_NAME} — Family Property Portfolio`,
+  description: APP_TAGLINE,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

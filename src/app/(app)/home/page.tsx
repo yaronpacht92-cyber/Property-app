@@ -60,7 +60,7 @@ export default async function HomePage({
   return (
     <div className="space-y-8 animate-fade-up">
       {params.welcome ? (
-        <Alert tone="success" title="Welcome to Pachtfolio">
+        <Alert tone="success" title="Welcome to Pacht Investments">
           Your family portfolio is ready. Add your first property when you are ready, and invite
           family members later from Settings → Family users.
         </Alert>

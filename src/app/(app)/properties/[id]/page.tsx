@@ -509,7 +509,7 @@ export default async function PropertyDetailPage({
         <section className="space-y-3">
           <Alert tone="info" title="Email integration">
             Connect Gmail or Microsoft in Settings → Integrations, then sync. Matched threads for
-            this property appear here. Pachtfolio does not send email.
+            this property appear here. Pacht Investments does not send email.
           </Alert>
           {property.emailThreads.length === 0 ? (
             <p className="text-lg text-[var(--muted-foreground)]">

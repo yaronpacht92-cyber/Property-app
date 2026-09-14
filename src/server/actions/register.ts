@@ -32,7 +32,7 @@ const schema = z
 export async function createAccountAction(formData: FormData) {
   if (!isPublicSignupEnabled()) {
     return {
-      error: "Public account registration is turned off for this Pachtfolio deployment.",
+      error: "Public account registration is turned off for this Pacht Investments deployment.",
     };
   }
   const limited = rateLimit(

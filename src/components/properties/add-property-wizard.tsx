@@ -587,7 +587,7 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
               />
             </Field>
             <p className="text-lg text-[var(--muted-foreground)]">
-              If you enter a renewal date, Pachtfolio can create helpful reminders before it is due.
+              If you enter a renewal date, Pacht Investments can create helpful reminders before it is due.
             </p>
           </>
         ) : null}

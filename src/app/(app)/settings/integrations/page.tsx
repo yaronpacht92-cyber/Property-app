@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { getAccountingAdapter } from "@/adapters/accounting";
 import { getEmailAdapter } from "@/adapters/email";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { APP_NAME } from "@/lib/brand";
 import {
   AssignEmailThreadForm,
   ConnectDemoEmailButton,
@@ -97,8 +98,8 @@ export default async function IntegrationsPage({
         </Alert>
       ) : null}
 
-      <Alert tone="info" title="Core Pachtfolio works without connections">
-        Property values, taxes, and details stay manual. Quicken and email are read-only — Pachtfolio
+      <Alert tone="info" title={`Core ${APP_NAME} works without connections`}>
+        Property values, taxes, and details stay manual. Quicken and email are read-only — {APP_NAME}{" "}
         never changes your Quicken file or sends mail.
       </Alert>
 
@@ -114,7 +115,7 @@ export default async function IntegrationsPage({
           </Badge>
         </div>
         <p className="mt-3 text-lg leading-relaxed">
-          Quicken does not offer a public cloud API, so Pachtfolio imports exported files instead
+          Quicken does not offer a public cloud API, so Pacht Investments imports exported files instead
           (.ofx, .qfx, .qif, or .csv). Adapter: {quicken.name}. Last import:{" "}
           {formatDate(accounting?.lastSyncAt)}
           {accounting?.realmId ? ` · Source account: ${accounting.realmId}` : ""}.
@@ -316,7 +317,7 @@ export default async function IntegrationsPage({
       <IntegrationCard
         title="Property details"
         status="CONNECTED"
-        detail="Manual entry only. Enter estimated value, assessed value, taxes, beds, baths, square footage, lot size, and year built on each property. Pachtfolio does not scrape websites or pull third-party property feeds."
+        detail="Manual entry only. Enter estimated value, assessed value, taxes, beds, baths, square footage, lot size, and year built on each property. Pacht Investments does not scrape websites or pull third-party property feeds."
       />
 
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">

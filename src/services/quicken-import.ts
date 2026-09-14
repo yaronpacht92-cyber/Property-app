@@ -267,7 +267,7 @@ NEWFILEUID:NONE
         <CURDEF>USD
         <BANKACCTFROM>
           <BANKID>000000000
-          <ACCTID>Pachtfolio Rental Checking
+          <ACCTID>Pacht Investments Rental Checking
           <ACCTTYPE>CHECKING
         </BANKACCTFROM>
         <BANKTRANLIST>

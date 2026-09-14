@@ -1,6 +1,7 @@
 import { signOut } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { PrimaryNav } from "@/components/layout/primary-nav";
+import { APP_NAME } from "@/lib/brand";
 
 export function AppShell({
   children,
@@ -24,9 +25,7 @@ export function AppShell({
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 md:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight text-[var(--brand)] md:text-4xl">
-                Pachtfolio
-              </p>
+              <p className="brand-mark text-3xl text-[var(--brand)] md:text-4xl">{APP_NAME}</p>
               <p className="text-base text-[var(--muted-foreground)]">
                 {organizationName} · Signed in as {userName}
               </p>

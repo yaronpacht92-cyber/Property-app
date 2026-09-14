@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Alert } from "@/components/ui/alert";
 import { HelpTip } from "@/components/ui/help-tip";
 import { isPublicSignupEnabled } from "@/lib/runtime-flags";
+import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 
 export default async function LoginPage({
   searchParams,
@@ -23,13 +24,9 @@ export default async function LoginPage({
   return (
     <div className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-10">
       <div className="animate-fade-up rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm md:p-10">
-        <p className="font-[family-name:var(--font-display)] text-5xl font-bold text-[var(--brand)]">
-          Pachtfolio
-        </p>
+        <p className="brand-mark text-5xl text-[var(--brand)] md:text-6xl">{APP_NAME}</p>
         <h1 className="mt-4 text-3xl font-semibold text-[var(--foreground)]">Sign in</h1>
-        <p className="mt-2 text-lg text-[var(--muted-foreground)]">
-          Your family&apos;s calm place for every property, document, and reminder.
-        </p>
+        <p className="mt-2 text-lg text-[var(--muted-foreground)]">{APP_TAGLINE}</p>
 
         {params.created ? (
           <Alert className="mt-6" tone="success" title="Account created">
@@ -114,7 +111,7 @@ export default async function LoginPage({
 
         {signupEnabled ? (
           <p className="mt-6 text-center text-lg text-[var(--muted-foreground)]">
-            New to Pachtfolio?{" "}
+            New to {APP_NAME}?{" "}
             <Link href="/signup" className="font-semibold text-[var(--primary)] underline">
               Create an account
             </Link>

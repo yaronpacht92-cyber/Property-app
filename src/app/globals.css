@@ -49,17 +49,27 @@ body {
     radial-gradient(circle at top left, var(--hero-glow), transparent 42%),
     linear-gradient(180deg, #f7f9fc 0%, var(--background) 45%, #e8eef5 100%);
   color: var(--foreground);
-  font-family: var(--font-body), "Segoe UI", sans-serif;
+  font-family: var(--font-body), "Avenir Next", "Segoe UI", sans-serif;
   min-height: 100vh;
   line-height: 1.55;
+  font-weight: 400;
+  letter-spacing: 0.01em;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-display), Georgia, serif;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display), "Palatino Linotype", "Book Antiqua", serif;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+.brand-mark {
+  font-family: var(--font-display), "Palatino Linotype", "Book Antiqua", serif;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
 }
 
 a {

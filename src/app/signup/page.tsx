@@ -3,6 +3,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { CreateAccountForm } from "@/components/auth/create-account-form";
 import { isPublicSignupEnabled } from "@/lib/runtime-flags";
+import { APP_NAME } from "@/lib/brand";
 
 export default async function SignupPage() {
   if (!isPublicSignupEnabled()) {
@@ -15,9 +16,7 @@ export default async function SignupPage() {
   return (
     <div className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-10">
       <div className="animate-fade-up rounded-[2rem] border border-[var(--border)] bg-[var(--surface)] p-8 shadow-sm md:p-10">
-        <p className="font-[family-name:var(--font-display)] text-5xl font-bold text-[var(--brand)]">
-          Pachtfolio
-        </p>
+        <p className="brand-mark text-5xl text-[var(--brand)] md:text-6xl">{APP_NAME}</p>
         <h1 className="mt-4 text-3xl font-semibold text-[var(--foreground)]">
           Create an account
         </h1>

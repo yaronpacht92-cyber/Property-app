@@ -19,7 +19,7 @@ export async function beginMfaSetupAction() {
   });
 
   const otpauthUri = generateURI({
-    issuer: "Pachtfolio",
+    issuer: "Pacht Investments",
     label: session.user.email || session.user.name || "user",
     secret,
   });

@@ -1,8 +1,8 @@
-# Pachtfolio — Family Property Portfolio
+# Pacht Investments — Family Property Portfolio
 
 A calm, accessible web application for families who own and manage real estate. Built for older adults first: large text, plain English, obvious actions, and no clutter.
 
-Pachtfolio replaces scattered paper files and disconnected tools with one property-by-property home for contacts, finances, insurance, maintenance, documents, reminders, and notes.
+Pacht Investments replaces scattered paper files and disconnected tools with one property-by-property home for contacts, finances, insurance, maintenance, documents, reminders, and notes.
 
 ## Product docs (start here)
 
