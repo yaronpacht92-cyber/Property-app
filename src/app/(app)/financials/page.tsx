@@ -14,6 +14,11 @@ import {
   listLedgerEntries,
 } from "@/services/ledger";
 import { formatCents } from "@/lib/accounting/money";
+import {
+  ownershipKindLabel,
+  ownershipKindWhere,
+  parseOwnershipKind,
+} from "@/lib/ownership-kind";
 
 export default async function FinancialsPage({
   searchParams,
@@ -23,12 +28,14 @@ export default async function FinancialsPage({
     view?: string;
     propertyId?: string;
     entityId?: string;
+    ownerKind?: string;
   }>;
 }) {
   const session = await requirePermission(PERMISSIONS.FINANCIALS_READ);
   const params = await searchParams;
   const year = Number(params.year) || new Date().getFullYear();
   const view = params.view === "shared" ? "shared" : params.view === "property" ? "property" : "comparison";
+  const ownerKind = parseOwnershipKind(params.ownerKind);
   const canEdit = hasPermission(session.user.permissions, PERMISSIONS.FINANCIALS_WRITE);
 
   const propertyFilter = await getPropertyAccessFilter(
@@ -42,13 +49,14 @@ export default async function FinancialsPage({
       where: {
         ...propertyFilter,
         status: "ACTIVE",
+        ...ownershipKindWhere(ownerKind),
         ...(params.entityId ? { ownershipEntityId: params.entityId } : {}),
       },
       select: {
         id: true,
         nickname: true,
         ownershipEntityId: true,
-        ownershipEntity: { select: { name: true } },
+        ownershipEntity: { select: { name: true, entityType: true } },
       },
       orderBy: { nickname: "asc" },
     }),
@@ -97,7 +105,9 @@ export default async function FinancialsPage({
           })
         : [];
 
-  const csvHref = `/api/financials/export?year=${year}${params.entityId ? `&entityId=${params.entityId}` : ""}`;
+  const csvHref = `/api/financials/export?year=${year}&ownerKind=${ownerKind}${
+    params.entityId ? `&entityId=${params.entityId}` : ""
+  }`;
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -106,7 +116,8 @@ export default async function FinancialsPage({
         <div>
           <h1 className="text-4xl font-semibold md:text-5xl">Portfolio Profit &amp; Loss</h1>
           <p className="mt-2 text-xl text-[var(--muted-foreground)]">
-            Cash-basis management reporting. Edit any property from here or open its Financials tab.
+            Cash-basis management reporting. Showing {ownershipKindLabel(ownerKind).toLowerCase()}.
+            Edit any property from here or open its Financials tab.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -127,7 +138,19 @@ export default async function FinancialsPage({
           />
         </label>
         <label className="text-lg">
-          Ownership{" "}
+          Show{" "}
+          <select
+            name="ownerKind"
+            defaultValue={ownerKind}
+            className="ml-2 min-h-12 rounded-xl border-2 border-[var(--border-strong)] px-3"
+          >
+            <option value="all">Cash and IRA</option>
+            <option value="cash">Cash / personal only</option>
+            <option value="ira">IRA only</option>
+          </select>
+        </label>
+        <label className="text-lg">
+          Ownership entity{" "}
           <select
             name="entityId"
             defaultValue={params.entityId || ""}
@@ -137,6 +160,7 @@ export default async function FinancialsPage({
             {entities.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
+                {e.entityType ? ` (${e.entityType})` : ""}
               </option>
             ))}
           </select>

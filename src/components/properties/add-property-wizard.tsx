@@ -9,6 +9,7 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { createPropertyAction } from "@/server/actions/properties";
 import { PropertyDocumentImport } from "@/components/properties/property-document-import";
 import type { ExtractedPropertyFields } from "@/lib/document-property-extract";
+import { ENTITY_TYPES, isIraEntityType } from "@/lib/ownership-kind";
 
 const STEPS = [
   "Basic Information",
@@ -26,14 +27,14 @@ const TYPES = [
   { value: "OTHER", label: "Other" },
 ];
 
-const ENTITY_TYPES = ["Trust", "LLC", "Corporation", "Partnership", "Individual", "Other"];
-
 type OwnerDraft = {
   name: string;
   email: string;
   phone: string;
   ownershipPercent: string;
 };
+
+type OwnershipCategory = "cash" | "ira" | "other";
 
 type Props = {
   ownershipEntities: { id: string; name: string; entityType: string | null }[];
@@ -43,10 +44,13 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [ownershipMode, setOwnershipMode] = useState<"existing" | "new" | "none">("existing");
+  const [ownershipCategory, setOwnershipCategory] = useState<OwnershipCategory>("cash");
+  const [ownershipMode, setOwnershipMode] = useState<"existing" | "new" | "none">("none");
   const [owners, setOwners] = useState<OwnerDraft[]>([
     { name: "", email: "", phone: "", ownershipPercent: "" },
   ]);
+  const iraEntities = ownershipEntities.filter((entity) => isIraEntityType(entity.entityType));
+  const otherEntities = ownershipEntities.filter((entity) => !isIraEntityType(entity.entityType));
   const [form, setForm] = useState({
     nickname: "",
     streetAddress: "",
@@ -54,9 +58,9 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
     state: "",
     zipCode: "",
     propertyType: "RESIDENTIAL",
-    ownershipEntityId: ownershipEntities[0]?.id || "",
+    ownershipEntityId: "",
     newEntityName: "",
-    newEntityType: "LLC",
+    newEntityType: "Individual",
     dateAcquired: "",
     purchasePrice: "",
     monthlyRent: "",
@@ -179,11 +183,15 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
   }
 
   const selectedEntityName =
-    ownershipMode === "none"
-      ? "No ownership entity"
+    ownershipCategory === "cash"
+      ? "Cash / personal"
       : ownershipMode === "new"
-        ? form.newEntityName || "New entity"
-        : ownershipEntities.find((e) => e.id === form.ownershipEntityId)?.name || "Not chosen";
+        ? `${form.newEntityName || "New"} (${ownershipCategory === "ira" ? "IRA" : form.newEntityType})`
+        : (() => {
+            const entity = ownershipEntities.find((e) => e.id === form.ownershipEntityId);
+            if (!entity) return "Not chosen";
+            return entity.entityType ? `${entity.name} (${entity.entityType})` : entity.name;
+          })();
 
   return (
     <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 md:p-8">
@@ -272,78 +280,194 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
           <>
             <fieldset>
               <legend className="mb-2 flex items-center text-lg font-semibold">
-                Ownership entity
-                <HelpTip text="Choose the trust, LLC, or other legal entity that holds the property. You can also add a new entity." />
+                How is this property owned?
+                <HelpTip text="Choose Cash for personal or taxable ownership, IRA for retirement-account properties, or Other for an LLC, trust, or similar entity. Portfolio P&L can filter by Cash vs IRA." />
               </legend>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => {
+                    setOwnershipCategory("cash");
                     setOwnershipMode("none");
                     update("ownershipEntityId", "");
+                    update("newEntityName", "");
+                    update("newEntityType", "Individual");
                   }}
                   className={`min-h-14 rounded-xl px-4 text-lg font-semibold ${
-                    ownershipMode === "none" ? "bg-[var(--primary)] text-white" : "bg-[var(--muted)]"
+                    ownershipCategory === "cash"
+                      ? "bg-[var(--primary)] text-white"
+                      : "bg-[var(--muted)]"
                   }`}
                 >
-                  No entity
+                  Cash / personal
                 </button>
-                {ownershipEntities.map((entity) => (
-                  <button
-                    key={entity.id}
-                    type="button"
-                    onClick={() => {
-                      setOwnershipMode("existing");
-                      update("ownershipEntityId", entity.id);
-                    }}
-                    className={`min-h-14 rounded-xl px-4 text-lg font-semibold ${
-                      ownershipMode === "existing" && form.ownershipEntityId === entity.id
-                        ? "bg-[var(--primary)] text-white"
-                        : "bg-[var(--muted)]"
-                    }`}
-                  >
-                    {entity.name}
-                    {entity.entityType ? ` (${entity.entityType})` : ""}
-                  </button>
-                ))}
                 <button
                   type="button"
                   onClick={() => {
-                    setOwnershipMode("new");
-                    update("ownershipEntityId", "");
+                    setOwnershipCategory("ira");
+                    const firstIra = iraEntities[0];
+                    if (firstIra) {
+                      setOwnershipMode("existing");
+                      update("ownershipEntityId", firstIra.id);
+                      update("newEntityName", "");
+                    } else {
+                      setOwnershipMode("new");
+                      update("ownershipEntityId", "");
+                      update("newEntityName", "");
+                    }
+                    update("newEntityType", "IRA");
                   }}
                   className={`min-h-14 rounded-xl px-4 text-lg font-semibold ${
-                    ownershipMode === "new" ? "bg-[var(--primary)] text-white" : "bg-[var(--muted)]"
+                    ownershipCategory === "ira"
+                      ? "bg-[var(--primary)] text-white"
+                      : "bg-[var(--muted)]"
                   }`}
                 >
-                  Add new entity
+                  IRA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOwnershipCategory("other");
+                    const firstOther = otherEntities[0];
+                    if (firstOther) {
+                      setOwnershipMode("existing");
+                      update("ownershipEntityId", firstOther.id);
+                    } else {
+                      setOwnershipMode("new");
+                      update("ownershipEntityId", "");
+                    }
+                    update("newEntityType", "LLC");
+                  }}
+                  className={`min-h-14 rounded-xl px-4 text-lg font-semibold ${
+                    ownershipCategory === "other"
+                      ? "bg-[var(--primary)] text-white"
+                      : "bg-[var(--muted)]"
+                  }`}
+                >
+                  Other entity (LLC, Trust…)
                 </button>
               </div>
             </fieldset>
 
-            {ownershipMode === "new" ? (
-              <div className="grid gap-4 rounded-2xl bg-white p-4 md:grid-cols-2">
-                <Field label="New entity name">
-                  <Input
-                    value={form.newEntityName}
-                    onChange={(e) => update("newEntityName", e.target.value)}
-                    placeholder="Example: Oak Holdings LLC"
-                  />
-                </Field>
-                <Field label="Entity type">
-                  <select
-                    className="min-h-14 w-full rounded-xl border-2 border-[var(--border-strong)] bg-white px-4 text-lg"
-                    value={form.newEntityType}
-                    onChange={(e) => update("newEntityType", e.target.value)}
+            {ownershipCategory === "cash" ? (
+              <p className="rounded-2xl bg-white p-4 text-lg text-[var(--muted-foreground)]">
+                This property will be treated as cash / personal ownership in portfolio P&amp;L filters.
+              </p>
+            ) : null}
+
+            {ownershipCategory === "ira" ? (
+              <fieldset className="space-y-3 rounded-2xl border border-[var(--border)] bg-white p-4">
+                <legend className="px-1 text-lg font-semibold">IRA account</legend>
+                <div className="flex flex-wrap gap-2">
+                  {iraEntities.map((entity) => (
+                    <button
+                      key={entity.id}
+                      type="button"
+                      onClick={() => {
+                        setOwnershipMode("existing");
+                        update("ownershipEntityId", entity.id);
+                      }}
+                      className={`min-h-12 rounded-xl px-4 text-lg font-semibold ${
+                        ownershipMode === "existing" && form.ownershipEntityId === entity.id
+                          ? "bg-[var(--primary)] text-white"
+                          : "bg-[var(--muted)]"
+                      }`}
+                    >
+                      {entity.name}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOwnershipMode("new");
+                      update("ownershipEntityId", "");
+                      update("newEntityType", "IRA");
+                    }}
+                    className={`min-h-12 rounded-xl px-4 text-lg font-semibold ${
+                      ownershipMode === "new" ? "bg-[var(--primary)] text-white" : "bg-[var(--muted)]"
+                    }`}
                   >
-                    {ENTITY_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
+                    Add new IRA
+                  </button>
+                </div>
+                {ownershipMode === "new" ? (
+                  <Field label="IRA name">
+                    <Input
+                      value={form.newEntityName}
+                      onChange={(e) => update("newEntityName", e.target.value)}
+                      placeholder="Example: Harvey Roth IRA"
+                    />
+                  </Field>
+                ) : null}
+              </fieldset>
+            ) : null}
+
+            {ownershipCategory === "other" ? (
+              <>
+                <fieldset>
+                  <legend className="mb-2 text-lg font-semibold">Ownership entity</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {otherEntities.map((entity) => (
+                      <button
+                        key={entity.id}
+                        type="button"
+                        onClick={() => {
+                          setOwnershipMode("existing");
+                          update("ownershipEntityId", entity.id);
+                        }}
+                        className={`min-h-14 rounded-xl px-4 text-lg font-semibold ${
+                          ownershipMode === "existing" && form.ownershipEntityId === entity.id
+                            ? "bg-[var(--primary)] text-white"
+                            : "bg-[var(--muted)]"
+                        }`}
+                      >
+                        {entity.name}
+                        {entity.entityType ? ` (${entity.entityType})` : ""}
+                      </button>
                     ))}
-                  </select>
-                </Field>
-              </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOwnershipMode("new");
+                        update("ownershipEntityId", "");
+                      }}
+                      className={`min-h-14 rounded-xl px-4 text-lg font-semibold ${
+                        ownershipMode === "new"
+                          ? "bg-[var(--primary)] text-white"
+                          : "bg-[var(--muted)]"
+                      }`}
+                    >
+                      Add new entity
+                    </button>
+                  </div>
+                </fieldset>
+
+                {ownershipMode === "new" ? (
+                  <div className="grid gap-4 rounded-2xl bg-white p-4 md:grid-cols-2">
+                    <Field label="New entity name">
+                      <Input
+                        value={form.newEntityName}
+                        onChange={(e) => update("newEntityName", e.target.value)}
+                        placeholder="Example: Oak Holdings LLC"
+                      />
+                    </Field>
+                    <Field label="Entity type">
+                      <select
+                        className="min-h-14 w-full rounded-xl border-2 border-[var(--border-strong)] bg-white px-4 text-lg"
+                        value={form.newEntityType}
+                        onChange={(e) => update("newEntityType", e.target.value)}
+                      >
+                        {ENTITY_TYPES.filter((type) => type !== "IRA").map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  </div>
+                ) : null}
+              </>
             ) : null}
 
             <div className="space-y-4">
