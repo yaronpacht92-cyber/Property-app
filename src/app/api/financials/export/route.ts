@@ -3,6 +3,11 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { buildPortfolioYearComparison } from "@/services/ledger";
 import { centsToNumber } from "@/lib/accounting/money";
+import {
+  ownershipKindLabel,
+  ownershipKindWhere,
+  parseOwnershipKind,
+} from "@/lib/ownership-kind";
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -13,12 +18,14 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const year = Number(searchParams.get("year")) || new Date().getFullYear();
   const entityId = searchParams.get("entityId");
+  const ownerKind = parseOwnershipKind(searchParams.get("ownerKind"));
 
   const properties = await prisma.property.findMany({
     where: {
       organizationId: session.user.organizationId,
       status: "ACTIVE",
       deletedAt: null,
+      ...ownershipKindWhere(ownerKind),
       ...(entityId ? { ownershipEntityId: entityId } : {}),
     },
     select: { id: true, nickname: true },
@@ -32,7 +39,7 @@ export async function GET(request: Request) {
   });
 
   const lines: string[] = [];
-  lines.push(`Pacht Investments Portfolio P&L,${year}`);
+  lines.push(`Pacht Investments Portfolio P&L,${year},${ownershipKindLabel(ownerKind)}`);
   lines.push("Property,Income,Operating Expenses,NOI,Other P&L,Net P&L,Cash Flow");
 
   for (const p of properties) {
