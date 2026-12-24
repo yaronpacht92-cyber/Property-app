@@ -1,24 +1,95 @@
 import { prisma } from "@/lib/db";
-import { DEFAULT_LEDGER_CATEGORIES } from "@/lib/accounting/defaults";
+import {
+  DEFAULT_INCOME_CATEGORY_NAMES,
+  DEFAULT_LEDGER_CATEGORIES,
+} from "@/lib/accounting/defaults";
 import type { Cents } from "@/lib/accounting/money";
 import { monthKey, computePeriodTotals, type CategoryMonthCell } from "@/lib/accounting/calc";
 import type { LedgerCategoryKind, Prisma } from "@prisma/client";
 
-export async function ensureDefaultCategories(organizationId: string) {
-  const existing = await prisma.ledgerCategory.count({
-    where: { organizationId, propertyId: null, isSystemDefault: true },
-  });
-  if (existing > 0) return;
+const keptIncomeNames = new Set(
+  DEFAULT_INCOME_CATEGORY_NAMES.map((name) => name.toLowerCase()),
+);
 
-  await prisma.ledgerCategory.createMany({
-    data: DEFAULT_LEDGER_CATEGORIES.map((c) => ({
-      organizationId,
-      name: c.name,
-      kind: c.kind,
-      sortOrder: c.sortOrder,
-      isSystemDefault: true,
-    })),
+export async function ensureDefaultCategories(organizationId: string) {
+  const existingDefaults = await prisma.ledgerCategory.findMany({
+    where: { organizationId, propertyId: null, isSystemDefault: true },
+    select: { id: true, name: true, kind: true, archivedAt: true },
   });
+
+  if (existingDefaults.length === 0) {
+    await prisma.ledgerCategory.createMany({
+      data: DEFAULT_LEDGER_CATEGORIES.map((c) => ({
+        organizationId,
+        name: c.name,
+        kind: c.kind,
+        sortOrder: c.sortOrder,
+        isSystemDefault: true,
+      })),
+    });
+    return;
+  }
+
+  const byName = new Map(existingDefaults.map((c) => [c.name.toLowerCase(), c]));
+
+  // Hide default income categories that are no longer in the starter list.
+  // Historical transactions stay; archived categories simply leave the worksheet.
+  const retireIds = existingDefaults
+    .filter(
+      (c) =>
+        c.kind === "INCOME" &&
+        !c.archivedAt &&
+        !keptIncomeNames.has(c.name.toLowerCase()),
+    )
+    .map((c) => c.id);
+
+  if (retireIds.length) {
+    await prisma.ledgerCategory.updateMany({
+      where: { id: { in: retireIds } },
+      data: { archivedAt: new Date() },
+    });
+  }
+
+  // Ensure current default categories exist (e.g. Pet fees on older orgs).
+  const missing = DEFAULT_LEDGER_CATEGORIES.filter(
+    (seed) => !byName.has(seed.name.toLowerCase()),
+  );
+  if (missing.length) {
+    await prisma.ledgerCategory.createMany({
+      data: missing.map((c) => ({
+        organizationId,
+        name: c.name,
+        kind: c.kind,
+        sortOrder: c.sortOrder,
+        isSystemDefault: true,
+      })),
+    });
+  }
+
+  // Restore kept defaults if they were archived earlier.
+  const restoreIds = existingDefaults
+    .filter(
+      (c) =>
+        c.archivedAt &&
+        DEFAULT_LEDGER_CATEGORIES.some((seed) => seed.name.toLowerCase() === c.name.toLowerCase()),
+    )
+    .map((c) => c.id);
+  if (restoreIds.length) {
+    await prisma.ledgerCategory.updateMany({
+      where: { id: { in: restoreIds } },
+      data: { archivedAt: null },
+    });
+  }
+
+  // Keep income sort order aligned with the starter list.
+  for (const seed of DEFAULT_LEDGER_CATEGORIES.filter((c) => c.kind === "INCOME")) {
+    const existing = byName.get(seed.name.toLowerCase());
+    if (!existing) continue;
+    await prisma.ledgerCategory.update({
+      where: { id: existing.id },
+      data: { sortOrder: seed.sortOrder, kind: seed.kind },
+    });
+  }
 }
 
 export async function listCategoriesForProperty(organizationId: string, propertyId: string) {
