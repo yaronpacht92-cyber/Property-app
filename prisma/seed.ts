@@ -12,9 +12,10 @@ async function main() {
   console.log("Seeding Pachtfolio sample data...");
 
   await prisma.auditLog.deleteMany();
-  await prisma.financialTransactionReference.deleteMany();
-  await prisma.accountingPropertyMapping.deleteMany();
-  await prisma.accountingConnection.deleteMany();
+  await prisma.ledgerSplit.deleteMany();
+  await prisma.monthlyWorksheetAdjustment.deleteMany();
+  await prisma.ledgerEntry.deleteMany();
+  await prisma.ledgerCategory.deleteMany();
   await prisma.emailThreadReference.deleteMany();
   await prisma.emailConnection.deleteMany();
   await prisma.integrationSyncLog.deleteMany();
@@ -607,51 +608,7 @@ async function main() {
     ],
   });
 
-  const qb = await prisma.accountingConnection.create({
-    data: {
-      organizationId: org.id,
-      provider: "QUICKEN",
-      status: "NOT_CONFIGURED",
-      lastError: null,
-    },
-  });
-
-  await prisma.accountingPropertyMapping.create({
-    data: {
-      propertyId: oak.id,
-      connectionId: qb.id,
-      mappingType: "ACCOUNT",
-      externalId: "oak-street-rental",
-      externalName: "Oak Street Rental",
-    },
-  });
-
-  await prisma.financialTransactionReference.createMany({
-    data: [
-      {
-        organizationId: org.id,
-        propertyId: oak.id,
-        connectionId: qb.id,
-        externalTxnId: "sample-txn-rent-1",
-        amount: 2400,
-        txnDate: new Date(),
-        category: "Rental income",
-        memo: "Sample rent deposit",
-        matched: true,
-      },
-      {
-        organizationId: org.id,
-        propertyId: null,
-        connectionId: qb.id,
-        externalTxnId: "sample-txn-unmatched-1",
-        amount: -185,
-        txnDate: daysFromNow(-3),
-        category: "Repairs",
-        memo: "Sample unmatched expense",
-        matched: false,
-      },
-    ],
-  });
+  // Built-in ledger category defaults are created on first financials use — not seeded here.
 
   const email = await prisma.emailConnection.create({
     data: {

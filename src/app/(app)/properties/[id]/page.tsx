@@ -15,7 +15,9 @@ import { ArchivePropertyButton } from "@/components/properties/archive-property-
 import { PropertyPhotoUpload } from "@/components/properties/property-photo-upload";
 import { PropertyManagerForm } from "@/components/properties/property-manager-form";
 import { InsurancePolicyForm } from "@/components/properties/insurance-policy-form";
+import { PropertyFinancialsPanel } from "@/components/financials/property-financials-panel";
 import { getFileStorage } from "@/adapters/storage";
+import { buildPropertyYearWorksheet, listLedgerEntries } from "@/services/ledger";
 
 const TABS = [
   "overview",
@@ -33,7 +35,7 @@ export default async function PropertyDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; created?: string; saved?: string }>;
+  searchParams: Promise<{ tab?: string; created?: string; saved?: string; year?: string }>;
 }) {
   const session = await requireSession();
   const { id } = await params;
@@ -41,6 +43,7 @@ export default async function PropertyDetailPage({
   const tab = (TABS.includes((query.tab as (typeof TABS)[number]) ?? "overview")
     ? query.tab
     : "overview") as (typeof TABS)[number];
+  const ledgerYear = Number(query.year) || new Date().getFullYear();
 
   const access = await assertPropertyAccess(
     id,
@@ -79,8 +82,6 @@ export default async function PropertyDetailPage({
         take: 20,
       },
       emailThreads: { orderBy: { receivedAt: "desc" }, take: 10 },
-      accountingMappings: true,
-      financialTransactions: { orderBy: { txnDate: "desc" }, take: 8 },
     },
   });
 
@@ -92,6 +93,24 @@ export default async function PropertyDetailPage({
   const otherContacts = property.contacts.filter((c) => c.role !== "PROPERTY_MANAGER");
   const ownerNames = property.owners.map((owner) => owner.name).filter(Boolean);
   const canEdit = hasPermission(session.user.permissions, PERMISSIONS.PROPERTIES_WRITE);
+  const canEditFinancials = hasPermission(session.user.permissions, PERMISSIONS.FINANCIALS_WRITE);
+  const worksheet =
+    tab === "financials"
+      ? await buildPropertyYearWorksheet({
+          organizationId: session.user.organizationId,
+          propertyId: property.id,
+          year: ledgerYear,
+        })
+      : null;
+  const ledgerEntries =
+    tab === "financials"
+      ? await listLedgerEntries({
+          organizationId: session.user.organizationId,
+          propertyId: property.id,
+          start: new Date(Date.UTC(ledgerYear, 0, 1)),
+          end: new Date(Date.UTC(ledgerYear, 11, 31)),
+        })
+      : [];
   const currentPhoto = property.photoDocumentId
     ? await prisma.document.findFirst({
         where: {
@@ -329,65 +348,78 @@ export default async function PropertyDetailPage({
         </section>
       ) : null}
 
-      {tab === "financials" ? (
-        <section className="space-y-4">
-          <InfoPanel title="Rent and lease">
-            <ul className="space-y-2 text-lg">
-              <li>Current monthly rent: {formatCurrency(property.monthlyRent?.toString())}</li>
-              <li>
-                Lease length:{" "}
-                {property.leaseLengthMonths
-                  ? `${property.leaseLengthMonths} months`
-                  : "Not set"}
-              </li>
-              <li>Lease expiration: {formatDate(property.leaseExpiresAt)}</li>
-            </ul>
-          </InfoPanel>
-          <InfoPanel title="Valuation">
-            <p className="text-lg">
-              Current estimate: {formatCurrency(valuation?.estimatedValue?.toString())}
-            </p>
-            <p className="text-base text-[var(--muted-foreground)]">
-              Entered manually
-              {valuation
-                ? ` · Updated ${formatDate(valuation.sourceUpdatedAt || valuation.createdAt)}`
-                : ""}
-              {valuation?.isEstimated ? " · Estimated (not a guaranteed appraisal)" : ""}
-            </p>
-            {canEdit ? <ValuationOverrideForm propertyId={property.id} /> : null}
-          </InfoPanel>
-          <InfoPanel title="Taxes">
-            <ul className="space-y-2 text-lg">
-              <li>Assessed value: {formatCurrency(tax?.assessedValue?.toString())}</li>
-              <li>Annual tax: {formatCurrency(tax?.annualTax?.toString())}</li>
-              <li>Authority: {tax?.authority || "Not set"}</li>
-              <li>Parcel number: {tax?.parcelNumber || "Not set"}</li>
-              <li>Entered manually · Updated {formatDate(tax?.sourceUpdatedAt || tax?.createdAt)}</li>
-            </ul>
-          </InfoPanel>
-          <InfoPanel title="Quicken summary (read-only)">
-            {property.accountingMappings.length === 0 && property.financialTransactions.length === 0 ? (
-              <p className="text-lg">
-                No Quicken transactions yet. An administrator can import a Quicken export and map
-                this property in Settings → Integrations.
-              </p>
-            ) : property.financialTransactions.length === 0 ? (
-              <p className="text-lg">
-                This property is mapped to Quicken, but no matching transactions have been imported
-                yet.
-              </p>
-            ) : (
-              <ul className="space-y-2 text-lg">
-                {property.financialTransactions.map((txn) => (
-                  <li key={txn.id}>
-                    {formatDate(txn.txnDate)} · {txn.memo || txn.category} ·{" "}
-                    {formatCurrency(txn.amount.toString())}
-                    {!txn.matched ? " · Unmatched" : ""}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </InfoPanel>
+      {tab === "financials" && worksheet ? (
+        <section className="space-y-6">
+          <details className="rounded-2xl border border-[var(--border)] bg-white p-5">
+            <summary className="cursor-pointer text-xl font-semibold">
+              Planning figures (not posted to the ledger)
+            </summary>
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
+              <div>
+                <p className="font-semibold">Rent / lease</p>
+                <p className="text-lg">Rent: {formatCurrency(property.monthlyRent?.toString())}/mo</p>
+                <p className="text-lg">Lease ends: {formatDate(property.leaseExpiresAt)}</p>
+              </div>
+              <div>
+                <p className="font-semibold">Valuation</p>
+                <p className="text-lg">{formatCurrency(valuation?.estimatedValue?.toString())}</p>
+                {canEdit ? <ValuationOverrideForm propertyId={property.id} /> : null}
+              </div>
+              <div>
+                <p className="font-semibold">Taxes (profile)</p>
+                <p className="text-lg">Annual: {formatCurrency(tax?.annualTax?.toString())}</p>
+              </div>
+            </div>
+          </details>
+
+          <PropertyFinancialsPanel
+            propertyId={property.id}
+            propertyLabel={property.nickname}
+            year={worksheet.year}
+            canEdit={canEditFinancials}
+            totals={{
+              income: worksheet.totals.income.toString(),
+              operatingExpenses: worksheet.totals.operatingExpenses.toString(),
+              noi: worksheet.totals.noi.toString(),
+              otherPnlExpenses: worksheet.totals.otherPnlExpenses.toString(),
+              netPnl: worksheet.totals.netPnl.toString(),
+              cashFlow: worksheet.totals.cashFlow.toString(),
+            }}
+            rows={worksheet.rows.map((row) => ({
+              category: {
+                id: row.category.id,
+                name: row.category.name,
+                kind: row.category.kind,
+                propertyId: row.category.propertyId,
+                sortOrder: row.category.sortOrder,
+              },
+              annualCents: row.annualCents.toString(),
+              cells: Object.fromEntries(
+                Object.entries(row.cells).map(([month, cell]) => [
+                  Number(month),
+                  {
+                    categoryId: cell.categoryId,
+                    transactionCents: cell.transactionCents.toString(),
+                    adjustmentCents: cell.adjustmentCents.toString(),
+                    totalCents: cell.totalCents.toString(),
+                    hasTransactions: cell.hasTransactions,
+                    hasAdjustment: cell.hasAdjustment,
+                  },
+                ]),
+              ),
+            }))}
+            entries={ledgerEntries.map((entry) => ({
+              id: entry.id,
+              entryDate: entry.entryDate.toISOString(),
+              payee: entry.payee,
+              description: entry.description,
+              voidedAt: entry.voidedAt?.toISOString() ?? null,
+              splits: entry.splits.map((split) => ({
+                amountCents: split.amountCents.toString(),
+                category: { name: split.category.name, kind: split.category.kind },
+              })),
+            }))}
+          />
         </section>
       ) : null}
 

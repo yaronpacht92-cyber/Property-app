@@ -143,26 +143,27 @@ enum EmailCategory {
   OTHER
 }
 
-enum AccountingProvider {
-  QUICKEN
-  /// Legacy stub value; new connections use QUICKEN.
-  QUICKBOOKS
-}
-
-enum AccountingMappingType {
-  CLASS
-  CUSTOMER
-  PROJECT
-  LOCATION
-  ACCOUNT
-  CUSTOM
-}
-
 enum SyncStatus {
   SUCCESS
   FAILED
   PARTIAL
   RUNNING
+}
+
+/// Built-in ledger category classification for P&L vs cash-flow treatment.
+enum LedgerCategoryKind {
+  INCOME
+  OPERATING_EXPENSE
+  OTHER_PNL_EXPENSE
+  NON_PNL_CASH
+}
+
+enum LedgerEntrySource {
+  MANUAL
+  WORKSHEET
+  MAINTENANCE_LINK
+  MIGRATED_QUICKEN
+  RECURRING
 }
 
 model User {
@@ -185,6 +186,7 @@ model User {
   propertyAssignments PropertyAssignment[]
   sessions            Session[]
   accounts            Account[]
+  ledgerEntriesCreated LedgerEntry[] @relation("LedgerEntryAuthor")
 }
 
 model Organization {
@@ -203,10 +205,11 @@ model Organization {
   reminders             Reminder[]
   emailConnections      EmailConnection[]
   emailThreads          EmailThreadReference[]
-  accountingConnections AccountingConnection[]
-  financialTransactions FinancialTransactionReference[]
   syncLogs              IntegrationSyncLog[]
   auditLogs             AuditLog[]
+  ledgerCategories      LedgerCategory[]
+  ledgerEntries         LedgerEntry[]
+  monthlyAdjustments    MonthlyWorksheetAdjustment[]
 }
 
 model Role {
@@ -327,9 +330,10 @@ model Property {
   reminders         Reminder[]
   notes             Note[]
   emailThreads      EmailThreadReference[]
-  accountingMappings AccountingPropertyMapping[]
-  financialTransactions FinancialTransactionReference[]
   assignments       PropertyAssignment[]
+  ledgerEntries     LedgerEntry[]
+  monthlyAdjustments MonthlyWorksheetAdjustment[]
+  ledgerCategories  LedgerCategory[]
 
   @@index([organizationId, deletedAt])
   @@index([organizationId, propertyType])
@@ -528,6 +532,7 @@ model Document {
   property       Property?        @relation(fields: [propertyId], references: [id])
   uploadedBy     User?            @relation("DocumentUploader", fields: [uploadedById], references: [id])
   notesWithAttachment Note[]
+  ledgerAttachments LedgerEntry[] @relation("LedgerAttachment")
 
   @@index([organizationId, deletedAt])
   @@index([propertyId])
@@ -616,57 +621,97 @@ model EmailThreadReference {
   @@index([organizationId, propertyId, receivedAt])
 }
 
-model AccountingConnection {
-  id             String            @id @default(uuid()) @db.Uuid
-  organizationId String            @db.Uuid
-  provider       AccountingProvider
-  status         IntegrationStatus @default(NOT_CONFIGURED)
-  tokenVaultRef  String?
-  realmId        String?
-  lastSyncAt     DateTime?
-  lastError      String?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  mappings       AccountingPropertyMapping[]
-  transactions   FinancialTransactionReference[]
+/// Income/expense/cash category. Portfolio-wide when propertyId is null;
+/// property-specific custom categories set propertyId. kind is immutable after create.
+model LedgerCategory {
+  id                 String             @id @default(uuid()) @db.Uuid
+  organizationId     String             @db.Uuid
+  propertyId         String?            @db.Uuid
+  parentId           String?            @db.Uuid
+  mapsToCategoryId   String?            @db.Uuid
+  name               String
+  kind               LedgerCategoryKind
+  sortOrder          Int                @default(0)
+  isSystemDefault    Boolean            @default(false)
+  hiddenByDefault    Boolean            @default(false)
+  archivedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  property           Property?          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  parent             LedgerCategory?    @relation("CategoryTree", fields: [parentId], references: [id])
+  children           LedgerCategory[]   @relation("CategoryTree")
+  mapsTo             LedgerCategory?    @relation("CategoryMap", fields: [mapsToCategoryId], references: [id])
+  mappedFrom         LedgerCategory[]   @relation("CategoryMap")
+  splits             LedgerSplit[]
+  monthlyAdjustments MonthlyWorksheetAdjustment[]
 
-  @@index([organizationId])
+  @@index([organizationId, propertyId, kind, sortOrder])
+  @@index([organizationId, archivedAt])
 }
 
-model AccountingPropertyMapping {
-  id           String                @id @default(uuid()) @db.Uuid
-  propertyId   String                @db.Uuid
-  connectionId String                @db.Uuid
-  mappingType  AccountingMappingType
-  externalId   String
-  externalName String?
-  createdAt    DateTime              @default(now())
-  updatedAt    DateTime              @updatedAt
-  property     Property              @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  connection   AccountingConnection  @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+/// A register transaction (optionally shared portfolio overhead when propertyId is null).
+model LedgerEntry {
+  id                   String            @id @default(uuid()) @db.Uuid
+  organizationId       String            @db.Uuid
+  propertyId           String?           @db.Uuid
+  entryDate            DateTime          @db.Date
+  payee                String?
+  referenceNumber      String?
+  description          String?
+  notes                String?
+  source               LedgerEntrySource @default(MANUAL)
+  voidedAt             DateTime?
+  attachmentDocumentId String?           @db.Uuid
+  maintenanceRecordId  String?           @db.Uuid
+  createdById          String?           @db.Uuid
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  organization         Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  property             Property?         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdBy            User?             @relation("LedgerEntryAuthor", fields: [createdById], references: [id])
+  attachmentDocument   Document?         @relation("LedgerAttachment", fields: [attachmentDocumentId], references: [id])
+  splits               LedgerSplit[]
 
-  @@unique([propertyId, connectionId, mappingType])
+  @@index([organizationId, propertyId, entryDate])
+  @@index([organizationId, entryDate])
+  @@index([organizationId, voidedAt])
 }
 
-model FinancialTransactionReference {
-  id             String               @id @default(uuid()) @db.Uuid
-  organizationId String               @db.Uuid
-  propertyId     String?              @db.Uuid
-  connectionId   String               @db.Uuid
-  externalTxnId  String
-  amount         Decimal              @db.Decimal(14, 2)
-  txnDate        DateTime
-  category       String?
-  memo           String?
-  matched        Boolean              @default(false)
-  createdAt      DateTime             @default(now())
-  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  property       Property?            @relation(fields: [propertyId], references: [id])
-  connection     AccountingConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+/// One category line on a ledger entry. amountCents is signed: income +, outflows −.
+model LedgerSplit {
+  id         String         @id @default(uuid()) @db.Uuid
+  entryId    String         @db.Uuid
+  categoryId String         @db.Uuid
+  amountCents BigInt
+  memo       String?
+  entry      LedgerEntry    @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  category   LedgerCategory @relation(fields: [categoryId], references: [id])
 
-  @@unique([connectionId, externalTxnId])
-  @@index([organizationId, propertyId])
+  @@index([categoryId])
+  @@index([entryId])
+}
+
+/// Worksheet cell adjustment: added to transaction sum for property+category+year+month.
+/// Shared portfolio overhead uses propertyId = null.
+model MonthlyWorksheetAdjustment {
+  id              String         @id @default(uuid()) @db.Uuid
+  organizationId  String         @db.Uuid
+  propertyId      String?        @db.Uuid
+  categoryId      String         @db.Uuid
+  year            Int
+  month           Int
+  adjustmentCents BigInt         @default(0)
+  notes           String?
+  updatedById     String?        @db.Uuid
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  property        Property?      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  category        LedgerCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, propertyId, categoryId, year, month])
+  @@index([organizationId, year, month])
 }
 
 model IntegrationSyncLog {
