@@ -4,7 +4,7 @@ import { getToken } from "next-auth/jwt";
 
 import { isPublicSignupEnabled } from "@/lib/runtime-flags";
 
-const publicPaths = ["/login", "/api/auth"];
+const publicPaths = ["/login", "/api/auth", "/api/setup"];
 if (isPublicSignupEnabled()) {
   publicPaths.push("/signup");
 }
