@@ -6,15 +6,20 @@ export type DefaultCategorySeed = {
   sortOrder: number;
 };
 
+/** Default income categories shown on property P&Ls (users can still add custom ones). */
+export const DEFAULT_INCOME_CATEGORY_NAMES = [
+  "Rental income",
+  "Late fees",
+  "Tenant reimbursements",
+  "Pet fees",
+] as const;
+
 /** Starting portfolio-wide categories. Users can customize per property later. */
 export const DEFAULT_LEDGER_CATEGORIES: DefaultCategorySeed[] = [
   { name: "Rental income", kind: "INCOME", sortOrder: 10 },
-  { name: "Parking income", kind: "INCOME", sortOrder: 20 },
-  { name: "Storage income", kind: "INCOME", sortOrder: 30 },
-  { name: "Laundry income", kind: "INCOME", sortOrder: 40 },
-  { name: "Late fees", kind: "INCOME", sortOrder: 50 },
-  { name: "Tenant reimbursements", kind: "INCOME", sortOrder: 60 },
-  { name: "Other income", kind: "INCOME", sortOrder: 70 },
+  { name: "Late fees", kind: "INCOME", sortOrder: 20 },
+  { name: "Tenant reimbursements", kind: "INCOME", sortOrder: 30 },
+  { name: "Pet fees", kind: "INCOME", sortOrder: 40 },
 
   { name: "Property taxes", kind: "OPERATING_EXPENSE", sortOrder: 110 },
   { name: "Property insurance", kind: "OPERATING_EXPENSE", sortOrder: 120 },
