@@ -23,7 +23,7 @@ export default async function HomePage({
     session.user.roleKey,
   );
 
-  const [propertyCount, reminders, recentProperties, accounting, email] = await Promise.all([
+  const [propertyCount, reminders, recentProperties, email] = await Promise.all([
     prisma.property.count({ where: propertyFilter }),
     prisma.reminder.findMany({
       where: {
@@ -39,9 +39,6 @@ export default async function HomePage({
       where: propertyFilter,
       orderBy: { updatedAt: "desc" },
       take: 5,
-    }),
-    prisma.accountingConnection.findFirst({
-      where: { organizationId: orgId, provider: "QUICKEN" },
     }),
     prisma.emailConnection.findFirst({ where: { organizationId: orgId } }),
   ]);
@@ -201,12 +198,6 @@ export default async function HomePage({
           <div className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
             <h2 className="text-3xl font-semibold">Integrations</h2>
             <ul className="mt-4 space-y-3 text-lg">
-              <li className="flex items-center justify-between rounded-2xl bg-white px-4 py-3">
-                <span>Quicken</span>
-                <Badge tone={accounting?.status === "CONNECTED" ? "success" : "neutral"}>
-                  {statusLabel(accounting?.status)}
-                </Badge>
-              </li>
               <li className="flex items-center justify-between rounded-2xl bg-white px-4 py-3">
                 <span>Email</span>
                 <Badge tone={email?.status === "CONNECTED" ? "success" : "neutral"}>
