@@ -16,6 +16,7 @@ import {
   isStandardHomeSystemKey,
   parseHomeSystemsJson,
 } from "@/lib/home-systems";
+import { ensurePropertyHomeSystemTable } from "@/lib/home-systems-db";
 
 const ownerSchema = z.object({
   name: z.string().min(1).max(120),
@@ -777,6 +778,8 @@ export async function saveHomeSystemsAction(propertyId: string, formData: FormDa
       sortOrder: draft.sortOrder,
     });
   }
+
+  await ensurePropertyHomeSystemTable();
 
   const existing = await prisma.propertyHomeSystem.findMany({
     where: { propertyId },

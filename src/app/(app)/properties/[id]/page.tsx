@@ -20,6 +20,7 @@ import { PropertyFinancialsPanel } from "@/components/financials/property-financ
 import { getFileStorage } from "@/adapters/storage";
 import { buildPropertyYearWorksheet, listLedgerEntries } from "@/services/ledger";
 import { mergeHomeSystems } from "@/lib/home-systems";
+import { listPropertyHomeSystems } from "@/lib/home-systems-db";
 
 const TABS = [
   "overview",
@@ -43,9 +44,12 @@ export default async function PropertyDetailPage({
   const session = await requireSession();
   const { id } = await params;
   const query = await searchParams;
-  const tab = (TABS.includes((query.tab as (typeof TABS)[number]) ?? "overview")
-    ? query.tab
-    : "overview") as (typeof TABS)[number];
+  const requestedTab = query.tab;
+  const tab = (
+    requestedTab && TABS.includes(requestedTab as (typeof TABS)[number])
+      ? requestedTab
+      : "overview"
+  ) as (typeof TABS)[number];
   const ledgerYear = Number(query.year) || new Date().getFullYear();
 
   const access = await assertPropertyAccess(
@@ -71,7 +75,6 @@ export default async function PropertyDetailPage({
         orderBy: { completedAt: "desc" },
         take: 20,
       },
-      homeSystems: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
       documents: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 20 },
       reminders: {
         where: { deletedAt: null, status: { in: ["OVERDUE", "DUE_SOON", "UPCOMING"] } },
@@ -90,6 +93,13 @@ export default async function PropertyDetailPage({
   });
 
   if (!property) notFound();
+
+  let homeSystems: Awaited<ReturnType<typeof listPropertyHomeSystems>> = [];
+  try {
+    homeSystems = await listPropertyHomeSystems(property.id);
+  } catch (error) {
+    console.error("property_home_systems_load_failed", error);
+  }
 
   const valuation = property.valuations[0];
   const tax = property.taxRecords[0];
@@ -460,7 +470,7 @@ export default async function PropertyDetailPage({
         <section className="space-y-4">
           <HomeSystemsForm
             propertyId={property.id}
-            initialSystems={mergeHomeSystems(property.homeSystems)}
+            initialSystems={mergeHomeSystems(homeSystems)}
             readOnly={!canEdit}
           />
         </section>
