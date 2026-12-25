@@ -38,12 +38,12 @@ ASCII wireframes for primary screens. Design notes: large type, high contrast, c
 │ Properties                              [ + Add Property ]  │
 │ [All] [Residential] [Commercial] [Vacant Land] [Other]      │
 │                                                             │
-│ ┌──────── photo ────────┐  Oak Street Rental                │
-│ │                       │  123 Oak St, Austin, TX           │
-│ │                       │  Residential · Est. $485,000*     │
-│ └───────────────────────┘  Manager: Jane Lee                │
-│                            Reminder: Insurance in 28 days   │
-│                            [ View Property ]                │
+│ Oak Street Rental                                           │
+│ 123 Oak St, Austin, TX                                      │
+│ Residential · Est. $485,000*                                │
+│ Manager: Jane Lee                                           │
+│ Reminder: Insurance in 28 days                              │
+│ [ View Property ]                                           │
 └─────────────────────────────────────────────────────────────┘
 * Estimated values labeled clearly
 ```
@@ -53,7 +53,7 @@ ASCII wireframes for primary screens. Design notes: large type, high contrast, c
 ```
 Step 1 of 5 — Basic Information
 [Nickname] [Address] [City] [State] [ZIP]
-[Property type buttons] [Ownership entity] [Dates] [Photo]
+[Property type buttons] [Ownership entity] [Dates]
               [Back]  [Skip for now]  [Continue →]
 ```
 

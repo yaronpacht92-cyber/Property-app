@@ -13,11 +13,9 @@ import { maskOwnershipEin } from "@/lib/ownership-ein";
 import { PropertyNotesForm } from "@/components/properties/notes-form";
 import { ValuationOverrideForm } from "@/components/properties/valuation-override-form";
 import { ArchivePropertyButton } from "@/components/properties/archive-property-button";
-import { PropertyPhotoUpload } from "@/components/properties/property-photo-upload";
 import { PropertyManagerForm } from "@/components/properties/property-manager-form";
 import { InsurancePolicyForm } from "@/components/properties/insurance-policy-form";
 import { PropertyFinancialsPanel } from "@/components/financials/property-financials-panel";
-import { getFileStorage } from "@/adapters/storage";
 import { buildPropertyYearWorksheet, listLedgerEntries } from "@/services/ledger";
 
 const TABS = [
@@ -144,24 +142,6 @@ async function renderPropertyDetailPage({
           end: new Date(Date.UTC(ledgerYear, 11, 31)),
         })
       : [];
-  const currentPhoto = property.photoDocumentId
-    ? await prisma.document.findFirst({
-        where: {
-          id: property.photoDocumentId,
-          organizationId: session.user.organizationId,
-          deletedAt: null,
-        },
-      })
-    : null;
-  let currentPhotoUrl: string | null = null;
-  if (currentPhoto) {
-    try {
-      const storage = getFileStorage();
-      currentPhotoUrl = (await storage.getSignedDownloadUrl(currentPhoto.storageKey, 600)).url;
-    } catch {
-      currentPhotoUrl = null;
-    }
-  }
   const canMaintain = hasPermission(session.user.permissions, PERMISSIONS.MAINTENANCE_WRITE);
   const canDocs = hasPermission(session.user.permissions, PERMISSIONS.DOCUMENTS_WRITE);
   const canNotes = hasPermission(session.user.permissions, PERMISSIONS.NOTES_WRITE);
@@ -184,55 +164,47 @@ async function renderPropertyDetailPage({
       ) : null}
 
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-4xl font-semibold md:text-5xl">{property.nickname}</h1>
-              {property.isSampleData ? <Badge tone="info">Sample data</Badge> : null}
-            </div>
-            <p className="mt-2 text-xl">
-              {property.streetAddress}, {property.city}, {property.state} {property.zipCode}
-            </p>
-            <p className="mt-2 text-lg text-[var(--muted-foreground)]">
-              {propertyTypeLabel(property.propertyType)} · Owned by{" "}
-              {property.ownershipEntity?.name || "Not set"}
-              {ownershipEinMasked ? ` · EIN ${ownershipEinMasked}` : ""}
-              {ownerNames.length ? ` · ${ownerNames.join(", ")}` : ""}
-            </p>
-            <p className="mt-3 text-lg">
-              Est. value {formatCurrency(valuation?.estimatedValue?.toString())}
-              {valuation?.isEstimated ? "*" : ""} · Monthly rent{" "}
-              {formatCurrency(property.monthlyRent?.toString())} · Assessed{" "}
-              {formatCurrency(tax?.assessedValue?.toString())} · Taxes{" "}
-              {formatCurrency(tax?.annualTax?.toString())}/yr
-            </p>
-            <p className="mt-1 text-lg">
-              Lease:{" "}
-              {property.leaseLengthMonths
-                ? `${property.leaseLengthMonths} months`
-                : "Length not set"}{" "}
-              · Expires {formatDate(property.leaseExpiresAt)} · Manager:{" "}
-              {manager?.name || "Not assigned"} · Last updated {formatDate(property.updatedAt)}
-            </p>
-            {property.reminders[0] ? (
-              <p className="mt-3">
-                <Badge tone={property.reminders[0].status === "OVERDUE" ? "danger" : "warning"}>
-                  Upcoming: {property.reminders[0].title}
-                </Badge>
-              </p>
-            ) : null}
-            {valuation?.isEstimated ? (
-              <p className="mt-2 text-base text-[var(--muted-foreground)]">
-                * Estimated value — not a guaranteed appraisal.
-              </p>
-            ) : null}
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-4xl font-semibold md:text-5xl">{property.nickname}</h1>
+            {property.isSampleData ? <Badge tone="info">Sample data</Badge> : null}
           </div>
-          <PropertyPhotoUpload
-            propertyId={property.id}
-            nickname={property.nickname}
-            currentPhotoUrl={currentPhotoUrl}
-            canUpload={canDocs}
-          />
+          <p className="mt-2 text-xl">
+            {property.streetAddress}, {property.city}, {property.state} {property.zipCode}
+          </p>
+          <p className="mt-2 text-lg text-[var(--muted-foreground)]">
+            {propertyTypeLabel(property.propertyType)} · Owned by{" "}
+            {property.ownershipEntity?.name || "Not set"}
+            {ownershipEinMasked ? ` · EIN ${ownershipEinMasked}` : ""}
+            {ownerNames.length ? ` · ${ownerNames.join(", ")}` : ""}
+          </p>
+          <p className="mt-3 text-lg">
+            Est. value {formatCurrency(valuation?.estimatedValue?.toString())}
+            {valuation?.isEstimated ? "*" : ""} · Monthly rent{" "}
+            {formatCurrency(property.monthlyRent?.toString())} · Assessed{" "}
+            {formatCurrency(tax?.assessedValue?.toString())} · Taxes{" "}
+            {formatCurrency(tax?.annualTax?.toString())}/yr
+          </p>
+          <p className="mt-1 text-lg">
+            Lease:{" "}
+            {property.leaseLengthMonths
+              ? `${property.leaseLengthMonths} months`
+              : "Length not set"}{" "}
+            · Expires {formatDate(property.leaseExpiresAt)} · Manager:{" "}
+            {manager?.name || "Not assigned"} · Last updated {formatDate(property.updatedAt)}
+          </p>
+          {property.reminders[0] ? (
+            <p className="mt-3">
+              <Badge tone={property.reminders[0].status === "OVERDUE" ? "danger" : "warning"}>
+                Upcoming: {property.reminders[0].title}
+              </Badge>
+            </p>
+          ) : null}
+          {valuation?.isEstimated ? (
+            <p className="mt-2 text-base text-[var(--muted-foreground)]">
+              * Estimated value — not a guaranteed appraisal.
+            </p>
+          ) : null}
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3">

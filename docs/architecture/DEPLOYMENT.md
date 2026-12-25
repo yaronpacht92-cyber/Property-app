@@ -7,7 +7,7 @@ Pachtfolio is a **login-required** personal family portfolio app. Authentication
 | Need | Why | Suggested free/personal options |
 |------|-----|----------------------------------|
 | PostgreSQL | All properties, users, docs metadata | [Neon](https://neon.tech), [Supabase](https://supabase.com), Vercel Postgres |
-| S3-compatible object storage | Property photos & document files (Vercel disk is ephemeral) | [Cloudflare R2](https://www.cloudflare.com/products/r2/), AWS S3, MinIO |
+| S3-compatible object storage | Document files (Vercel disk is ephemeral) | [Cloudflare R2](https://www.cloudflare.com/products/r2/), AWS S3, MinIO |
 | Vercel project | Hosts the Next.js app | [vercel.com](https://vercel.com) |
 
 Local `FILE_STORAGE_DRIVER=local` is for development only. Production refuses local disk storage.

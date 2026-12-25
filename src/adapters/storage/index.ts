@@ -42,7 +42,7 @@ export function getFileStorage(): FileStorageAdapter {
 
   if (isProductionRuntime() && driver === "local") {
     throw new Error(
-      "FILE_STORAGE_DRIVER=local is not allowed in production. Use S3-compatible storage so photos survive redeploys.",
+      "FILE_STORAGE_DRIVER=local is not allowed in production. Use S3-compatible storage so documents survive redeploys.",
     );
   }
 
