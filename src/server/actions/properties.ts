@@ -46,7 +46,6 @@ const basicSchema = z.object({
   estimatedValue: z.string().optional(),
   assessedValue: z.string().optional(),
   annualTaxes: z.string().optional(),
-  taxJurisdiction: z.string().optional(),
   bedrooms: z.string().optional(),
   bathrooms: z.string().optional(),
   squareFootage: z.string().optional(),
@@ -262,13 +261,12 @@ export async function createPropertyAction(formData: FormData) {
       });
     }
 
-    if (data.assessedValue || data.annualTaxes || data.taxJurisdiction) {
+    if (data.assessedValue || data.annualTaxes) {
       await prisma.propertyTaxRecord.create({
         data: {
           propertyId: property.id,
           assessedValue: money(data.assessedValue),
           annualTax: money(data.annualTaxes),
-          jurisdiction: data.taxJurisdiction || null,
           source: "manual",
           isManualOverride: true,
           sourceUpdatedAt: new Date(),

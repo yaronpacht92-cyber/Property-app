@@ -15,7 +15,6 @@ export type ExtractedPropertyFields = {
   estimatedValue?: string;
   assessedValue?: string;
   annualTaxes?: string;
-  taxJurisdiction?: string;
   bedrooms?: string;
   bathrooms?: string;
   squareFootage?: string;
@@ -230,10 +229,6 @@ export function mapPropertyFieldsFromText(rawText: string): ExtractionResult {
     fields.propertyType = "VACANT_LAND";
   } else if (/single[- ]family|residential|dwelling|condo|townhome|apartment/i.test(lower)) {
     fields.propertyType = "RESIDENTIAL";
-  }
-
-  if (fields.state && fields.city) {
-    fields.taxJurisdiction = `${fields.city}, ${fields.state}`;
   }
 
   const filledCount = Object.values(fields).filter((v) => Boolean(v)).length;
