@@ -14,6 +14,7 @@ import {
   listLedgerEntries,
 } from "@/services/ledger";
 import { formatCents } from "@/lib/accounting/money";
+import { formatCurrency } from "@/lib/utils";
 
 export default async function FinancialsPage({
   searchParams,
@@ -49,6 +50,11 @@ export default async function FinancialsPage({
         nickname: true,
         ownershipEntityId: true,
         ownershipEntity: { select: { name: true } },
+        valuations: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { estimatedValue: true },
+        },
       },
       orderBy: { nickname: "asc" },
     }),
@@ -98,6 +104,13 @@ export default async function FinancialsPage({
         : [];
 
   const csvHref = `/api/financials/export?year=${year}${params.entityId ? `&entityId=${params.entityId}` : ""}`;
+
+  const portfolioValue = properties.reduce((sum, property) => {
+    const estimated = property.valuations[0]?.estimatedValue;
+    if (estimated == null) return sum;
+    const amount = Number(estimated.toString());
+    return Number.isFinite(amount) ? sum + amount : sum;
+  }, 0);
 
   return (
     <div className="space-y-6 animate-fade-up">
@@ -181,7 +194,12 @@ export default async function FinancialsPage({
         </Alert>
       ) : null}
 
-      <div className="grid gap-4 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-5 md:grid-cols-4">
+      <div className="grid gap-4 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-5 sm:grid-cols-2 lg:grid-cols-5">
+        <Metric
+          label="Portfolio value"
+          value={formatCurrency(portfolioValue)}
+          hint="Sum of estimated values for the properties in this view"
+        />
         <Metric label="Portfolio income" value={formatCents(comparison.worksheets.reduce((s, w) => s + w.sheet.totals.income, BigInt(0)) + comparison.shared.totals.income)} />
         <Metric label="NOI" value={formatCents(comparison.worksheets.reduce((s, w) => s + w.sheet.totals.noi, BigInt(0)) + comparison.shared.totals.noi)} />
         <Metric label="Net P&L" value={formatCents(comparison.worksheets.reduce((s, w) => s + w.sheet.totals.netPnl, BigInt(0)) + comparison.shared.totals.netPnl)} />
@@ -253,11 +271,20 @@ export default async function FinancialsPage({
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
     <div>
       <p className="text-sm uppercase tracking-wide text-[var(--muted-foreground)]">{label}</p>
       <p className="text-2xl font-semibold">{value}</p>
+      {hint ? <p className="mt-1 text-sm text-[var(--muted-foreground)]">{hint}</p> : null}
     </div>
   );
 }

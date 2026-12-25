@@ -21,7 +21,15 @@ export async function GET(request: Request) {
       deletedAt: null,
       ...(entityId ? { ownershipEntityId: entityId } : {}),
     },
-    select: { id: true, nickname: true },
+    select: {
+      id: true,
+      nickname: true,
+      valuations: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { estimatedValue: true },
+      },
+    },
     orderBy: { nickname: "asc" },
   });
 
@@ -31,8 +39,16 @@ export async function GET(request: Request) {
     propertyIds: properties.map((p) => p.id),
   });
 
+  const portfolioValue = properties.reduce((sum, property) => {
+    const estimated = property.valuations[0]?.estimatedValue;
+    if (estimated == null) return sum;
+    const amount = Number(estimated.toString());
+    return Number.isFinite(amount) ? sum + amount : sum;
+  }, 0);
+
   const lines: string[] = [];
   lines.push(`Pacht Investments Portfolio P&L,${year}`);
+  lines.push(`Portfolio value (estimated),${portfolioValue}`);
   lines.push("Property,Income,Operating Expenses,NOI,Other P&L,Net P&L,Cash Flow");
 
   for (const p of properties) {
