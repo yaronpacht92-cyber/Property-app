@@ -326,7 +326,6 @@ model Property {
   mortgages         Mortgage[]
   insurancePolicies InsurancePolicy[]
   maintenanceRecords MaintenanceRecord[]
-  homeSystems       PropertyHomeSystem[]
   documents         Document[]
   reminders         Reminder[]
   notes             Note[]
@@ -342,6 +341,7 @@ model Property {
 }
 
 /// Install-year inventory for roofs, HVAC, water heaters, and custom systems.
+/// Standalone model (no Property back-relation) so a missing table cannot break property reads.
 model PropertyHomeSystem {
   id          String   @id @default(uuid()) @db.Uuid
   propertyId  String   @db.Uuid
@@ -352,7 +352,6 @@ model PropertyHomeSystem {
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 
   @@unique([propertyId, systemKey])
   @@index([propertyId])

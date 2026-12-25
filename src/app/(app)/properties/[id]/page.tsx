@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireSession, assertPropertyAccess } from "@/lib/session";
 import { hasPermission } from "@/lib/auth";
@@ -30,7 +30,38 @@ const TABS = [
   "notes",
 ] as const;
 
-export default async function PropertyDetailPage({
+export default async function PropertyDetailPage(props: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string; created?: string; saved?: string; year?: string }>;
+}) {
+  try {
+    return await renderPropertyDetailPage(props);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("property_detail_failed", error);
+    const message = error instanceof Error ? error.message : String(error);
+    const stack = error instanceof Error ? error.stack : "";
+    return (
+      <div className="space-y-4 p-6">
+        <BackLink href="/properties" label="Back to Properties" />
+        <h1 className="text-3xl font-semibold">Couldn’t open this property</h1>
+        <p className="text-lg text-[var(--muted-foreground)]">
+          Showing the technical error so we can finish the fix:
+        </p>
+        <pre className="overflow-auto rounded-xl bg-[var(--muted)] p-4 text-sm whitespace-pre-wrap">
+          {message}
+        </pre>
+        {stack ? (
+          <pre className="overflow-auto rounded-xl bg-[var(--muted)] p-4 text-xs whitespace-pre-wrap">
+            {stack}
+          </pre>
+        ) : null}
+      </div>
+    );
+  }
+}
+
+async function renderPropertyDetailPage({
   params,
   searchParams,
 }: {
