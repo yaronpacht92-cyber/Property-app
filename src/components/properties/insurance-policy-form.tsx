@@ -50,7 +50,7 @@ export function InsurancePolicyForm({
           {isEdit ? "Update insurance policy" : "Add insurance policy"}
         </h3>
         <p className="mt-1 text-[var(--muted-foreground)]">
-          Annual premium feeds the Financials planning summary.
+          Annual premium syncs into Property insurance on the P&amp;L (monthly average).
         </p>
       </div>
       {policy?.id ? <input type="hidden" name="policyId" value={policy.id} /> : null}
