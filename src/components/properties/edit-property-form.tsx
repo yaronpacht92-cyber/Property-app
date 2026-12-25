@@ -277,7 +277,7 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
       <fieldset>
         <legend className="mb-2 text-lg font-semibold">Fixed monthly expenses</legend>
         <p className="mb-3 text-base text-[var(--muted-foreground)]">
-          These feed the portfolio P&amp;L summary.
+          These sync into this property&apos;s Financials worksheet and the portfolio P&amp;L.
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">

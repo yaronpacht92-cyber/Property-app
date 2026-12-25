@@ -149,9 +149,9 @@ export function PropertyFinancialsPanel({
         <div>
           <h2 className="text-3xl font-semibold">Profit &amp; Loss</h2>
           <p className="mt-1 text-lg text-[var(--muted-foreground)]">
-            Cash-basis management report for {propertyLabel}. Edit monthly totals or use the
-            Transactions register. Profile fields (rent, insurance premiums) are planning only —
-            they do not post here automatically.
+            Cash-basis management report for {propertyLabel}. Rent, fees, taxes, insurance, and
+            other property profile amounts sync here automatically. Edit any cell to customize;
+            use the Transactions register for actual payments.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">

@@ -5,7 +5,16 @@ import {
 } from "@/lib/accounting/defaults";
 import type { Cents } from "@/lib/accounting/money";
 import { monthKey, computePeriodTotals, type CategoryMonthCell } from "@/lib/accounting/calc";
-import type { LedgerCategoryKind, Prisma } from "@prisma/client";
+import {
+  PROFILE_NOTE_PREFIX,
+  buildProfileLedgerLines,
+  isManualNote,
+  isProfileNote,
+  profileNote,
+  signedMonthlyCentsForLine,
+  type ProfileMoney,
+} from "@/lib/accounting/property-profile-sync";
+import type { LedgerCategoryKind } from "@prisma/client";
 
 const keptIncomeNames = new Set(
   DEFAULT_INCOME_CATEGORY_NAMES.map((name) => name.toLowerCase()),
@@ -136,7 +145,18 @@ export async function buildPropertyYearWorksheet(input: {
   organizationId: string;
   propertyId: string | null;
   year: number;
+  /** Skip profile→worksheet sync (tests / nested calls). */
+  skipProfileSync?: boolean;
 }) {
+  // Keep P&L in sync with property profile fields for existing + updated properties.
+  if (input.propertyId && !input.skipProfileSync) {
+    await syncPropertyProfileToWorksheet({
+      organizationId: input.organizationId,
+      propertyId: input.propertyId,
+      year: input.year,
+    });
+  }
+
   const categories = input.propertyId
     ? await listCategoriesForProperty(input.organizationId, input.propertyId)
     : await listPortfolioCategories(input.organizationId).then((cats) =>
@@ -233,7 +253,9 @@ export async function setWorksheetDesiredTotal(input: {
   year: number;
   month: number;
   desiredCents: Cents | null; // null = clear adjustment (leave txns)
-  userId: string;
+  userId: string | null;
+  /** When set, stored on the adjustment (profile sync vs manual). */
+  notes?: string | null;
 }) {
   const rangeStart = new Date(Date.UTC(input.year, input.month - 1, 1));
   const rangeEnd = new Date(Date.UTC(input.year, input.month, 0));
@@ -265,6 +287,7 @@ export async function setWorksheetDesiredTotal(input: {
   }
 
   const adjustmentCents = input.desiredCents - transactionCents;
+  const notes = input.notes === undefined ? undefined : input.notes;
 
   // Unique with null propertyId is awkward in Postgres — use findFirst + upsert manually
   const existing = await prisma.monthlyWorksheetAdjustment.findFirst({
@@ -278,10 +301,18 @@ export async function setWorksheetDesiredTotal(input: {
   });
 
   if (existing) {
-    await prisma.monthlyWorksheetAdjustment.update({
-      where: { id: existing.id },
-      data: { adjustmentCents, updatedById: input.userId },
-    });
+    if (adjustmentCents === BigInt(0) && transactionCents === BigInt(0)) {
+      await prisma.monthlyWorksheetAdjustment.delete({ where: { id: existing.id } });
+    } else {
+      await prisma.monthlyWorksheetAdjustment.update({
+        where: { id: existing.id },
+        data: {
+          adjustmentCents,
+          updatedById: input.userId,
+          ...(notes !== undefined ? { notes } : {}),
+        },
+      });
+    }
   } else if (adjustmentCents !== BigInt(0)) {
     await prisma.monthlyWorksheetAdjustment.create({
       data: {
@@ -291,6 +322,7 @@ export async function setWorksheetDesiredTotal(input: {
         year: input.year,
         month: input.month,
         adjustmentCents,
+        notes: notes ?? null,
         updatedById: input.userId,
       },
     });
@@ -303,10 +335,171 @@ export async function setWorksheetDesiredTotal(input: {
   };
 }
 
+async function resolveCategoryForProfileLine(input: {
+  organizationId: string;
+  propertyId: string;
+  name: string;
+  kind: LedgerCategoryKind;
+}) {
+  let category = await prisma.ledgerCategory.findFirst({
+    where: {
+      organizationId: input.organizationId,
+      archivedAt: null,
+      kind: input.kind,
+      name: { equals: input.name, mode: "insensitive" },
+      OR: [{ propertyId: null }, { propertyId: input.propertyId }],
+    },
+    orderBy: [{ propertyId: "desc" }, { sortOrder: "asc" }],
+  });
+
+  if (!category) {
+    const maxSort = await prisma.ledgerCategory.aggregate({
+      where: {
+        organizationId: input.organizationId,
+        kind: input.kind,
+        OR: [{ propertyId: null }, { propertyId: input.propertyId }],
+      },
+      _max: { sortOrder: true },
+    });
+    category = await prisma.ledgerCategory.create({
+      data: {
+        organizationId: input.organizationId,
+        propertyId: input.propertyId,
+        name: input.name,
+        kind: input.kind,
+        sortOrder: (maxSort._max.sortOrder ?? 40) + 10,
+        isSystemDefault: false,
+      },
+    });
+  }
+
+  return category;
+}
+
 /**
- * Seed monthly income totals onto the property P&L worksheet for the rest of the
- * current calendar year (current month through December). Uses worksheet adjustments
- * so amounts show on Financials without creating fake bank transactions.
+ * Push property profile financial fields onto the P&L worksheet for a calendar year.
+ * Does not overwrite cells the user marked as manual. Legacy null-note cells on
+ * profile-managed categories are adopted so existing properties backfill correctly.
+ */
+export async function syncPropertyProfileToWorksheet(input: {
+  organizationId: string;
+  propertyId: string;
+  year: number;
+  userId?: string | null;
+  additionalIncome?: Array<{ name: string; monthlyAmount: ProfileMoney }>;
+}) {
+  const property = await prisma.property.findFirst({
+    where: {
+      id: input.propertyId,
+      organizationId: input.organizationId,
+      deletedAt: null,
+    },
+    include: {
+      taxRecords: { orderBy: { createdAt: "desc" }, take: 1 },
+      insurancePolicies: { where: { deletedAt: null } },
+      mortgages: { take: 5 },
+    },
+  });
+  if (!property) return { synced: 0, skippedManual: 0 };
+
+  const annualInsurancePremium = property.insurancePolicies.reduce((sum, policy) => {
+    if (policy.premium == null) return sum;
+    const n = Number(policy.premium.toString());
+    return Number.isFinite(n) ? sum + n : sum;
+  }, 0);
+
+  const mortgagePayment = property.mortgages
+    .map((m) => (m.monthlyPayment == null ? 0 : Number(m.monthlyPayment.toString())))
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .reduce((s, n) => s + n, 0);
+
+  const lines = buildProfileLedgerLines({
+    monthlyRent: property.monthlyRent,
+    monthlyManagementFee: property.monthlyManagementFee,
+    otherMonthlyExpenses: property.otherMonthlyExpenses,
+    annualTax: property.taxRecords[0]?.annualTax,
+    annualInsurancePremium: annualInsurancePremium || null,
+    mortgageMonthlyPayment: mortgagePayment || null,
+    // undefined = leave previously seeded additional-income rows alone
+    additionalIncome: input.additionalIncome,
+  });
+
+  await ensureDefaultCategories(input.organizationId);
+
+  const activeKeys = new Set(lines.map((l) => profileNote(l.profileKey)));
+  const manageAdditionalIncome = input.additionalIncome !== undefined;
+  let synced = 0;
+  let skippedManual = 0;
+
+  for (const line of lines) {
+    const category = await resolveCategoryForProfileLine({
+      organizationId: input.organizationId,
+      propertyId: input.propertyId,
+      name: line.categoryName,
+      kind: line.kind,
+    });
+    const months = signedMonthlyCentsForLine(line);
+    const note = profileNote(line.profileKey);
+
+    for (let month = 1; month <= 12; month += 1) {
+      const existing = await prisma.monthlyWorksheetAdjustment.findFirst({
+        where: {
+          organizationId: input.organizationId,
+          propertyId: input.propertyId,
+          categoryId: category.id,
+          year: input.year,
+          month,
+        },
+      });
+
+      if (existing && isManualNote(existing.notes)) {
+        skippedManual += 1;
+        continue;
+      }
+
+      // Adopt legacy null-note cells and refresh profile-tagged cells.
+      if (existing && existing.notes && !isProfileNote(existing.notes) && !isManualNote(existing.notes)) {
+        skippedManual += 1;
+        continue;
+      }
+
+      await setWorksheetDesiredTotal({
+        organizationId: input.organizationId,
+        propertyId: input.propertyId,
+        categoryId: category.id,
+        year: input.year,
+        month,
+        desiredCents: months[month - 1],
+        userId: input.userId ?? null,
+        notes: note,
+      });
+      synced += 1;
+    }
+  }
+
+  // Clear stale profile-tagged cells whose profile field was removed (value cleared).
+  const stale = await prisma.monthlyWorksheetAdjustment.findMany({
+    where: {
+      organizationId: input.organizationId,
+      propertyId: input.propertyId,
+      year: input.year,
+      notes: { startsWith: PROFILE_NOTE_PREFIX },
+    },
+  });
+  const additionalPrefix = profileNote("additionalIncome:");
+  for (const row of stale) {
+    if (row.notes && activeKeys.has(row.notes)) continue;
+    // Preserve create-time additional income unless this sync explicitly manages it.
+    if (!manageAdditionalIncome && row.notes?.startsWith(additionalPrefix)) continue;
+    await prisma.monthlyWorksheetAdjustment.delete({ where: { id: row.id } });
+  }
+
+  return { synced, skippedManual };
+}
+
+/**
+ * Seed / refresh profile-driven worksheet amounts for the given year.
+ * Prefer this over income-only seeding so expenses sync too.
  */
 export async function seedPropertyMonthlyIncome(input: {
   organizationId: string;
@@ -316,64 +509,19 @@ export async function seedPropertyMonthlyIncome(input: {
   year?: number;
   startMonth?: number;
 }) {
-  const sources = input.sources.filter((s) => s.monthlyCents > BigInt(0) && s.name.trim());
-  if (!sources.length) return { seeded: 0 };
-
-  await ensureDefaultCategories(input.organizationId);
-
   const year = input.year ?? new Date().getUTCFullYear();
-  const startMonth = input.startMonth ?? new Date().getUTCMonth() + 1;
-
-  let seeded = 0;
-  for (const source of sources) {
-    const name = source.name.trim();
-    let category = await prisma.ledgerCategory.findFirst({
-      where: {
-        organizationId: input.organizationId,
-        archivedAt: null,
-        kind: "INCOME",
-        name: { equals: name, mode: "insensitive" },
-        OR: [{ propertyId: null }, { propertyId: input.propertyId }],
-      },
-      orderBy: [{ propertyId: "desc" }, { sortOrder: "asc" }],
-    });
-
-    if (!category) {
-      const maxSort = await prisma.ledgerCategory.aggregate({
-        where: {
-          organizationId: input.organizationId,
-          kind: "INCOME",
-          OR: [{ propertyId: null }, { propertyId: input.propertyId }],
-        },
-        _max: { sortOrder: true },
-      });
-      category = await prisma.ledgerCategory.create({
-        data: {
-          organizationId: input.organizationId,
-          propertyId: input.propertyId,
-          name,
-          kind: "INCOME",
-          sortOrder: (maxSort._max.sortOrder ?? 40) + 10,
-          isSystemDefault: false,
-        },
-      });
-    }
-
-    for (let month = startMonth; month <= 12; month += 1) {
-      await setWorksheetDesiredTotal({
-        organizationId: input.organizationId,
-        propertyId: input.propertyId,
-        categoryId: category.id,
-        year,
-        month,
-        desiredCents: source.monthlyCents,
-        userId: input.userId,
-      });
-      seeded += 1;
-    }
-  }
-
-  return { seeded };
+  return syncPropertyProfileToWorksheet({
+    organizationId: input.organizationId,
+    propertyId: input.propertyId,
+    year,
+    userId: input.userId,
+    additionalIncome: input.sources
+      .filter((s) => s.name.trim().toLowerCase() !== "rental income")
+      .map((s) => ({
+        name: s.name,
+        monthlyAmount: (Number(s.monthlyCents) / 100).toFixed(2),
+      })),
+  });
 }
 
 export async function createLedgerEntry(input: {
@@ -384,7 +532,8 @@ export async function createLedgerEntry(input: {
   referenceNumber?: string;
   description?: string;
   notes?: string;
-  source?: Prisma.Enumerable<never> | string;
+  source?: "MANUAL" | "WORKSHEET" | "MAINTENANCE_LINK" | "MIGRATED_QUICKEN" | "RECURRING";
+  maintenanceRecordId?: string;
   createdById: string;
   splits: Array<{ categoryId: string; amountCents: Cents; memo?: string }>;
 }) {
@@ -398,7 +547,8 @@ export async function createLedgerEntry(input: {
       referenceNumber: input.referenceNumber || null,
       description: input.description || null,
       notes: input.notes || null,
-      source: (input.source as "MANUAL") || "MANUAL",
+      source: input.source || "MANUAL",
+      maintenanceRecordId: input.maintenanceRecordId || null,
       createdById: input.createdById,
       splits: {
         create: input.splits.map((s) => ({

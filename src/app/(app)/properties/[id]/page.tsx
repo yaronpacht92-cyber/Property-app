@@ -386,7 +386,7 @@ async function renderPropertyDetailPage({
         <section className="space-y-6">
           <details className="rounded-2xl border border-[var(--border)] bg-white p-5">
             <summary className="cursor-pointer text-xl font-semibold">
-              Planning figures (not posted to the ledger)
+              Property profile figures (synced to this P&amp;L)
             </summary>
             <div className="mt-4 grid gap-4 md:grid-cols-3">
               <div>
