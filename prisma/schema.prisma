@@ -304,7 +304,6 @@ model Property {
   monthlyManagementFee Decimal?         @db.Decimal(14, 2)
   /** Other recurring monthly fixed costs (HOA, utilities owner-paid, etc.). */
   otherMonthlyExpenses Decimal?         @db.Decimal(14, 2)
-  photoDocumentId   String?             @db.Uuid
   bedrooms          Int?
   bathrooms         Decimal?            @db.Decimal(4, 1)
   squareFootage     Int?

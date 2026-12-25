@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { formatCurrency, formatDate, propertyTypeLabel } from "@/lib/utils";
-import { getFileStorage } from "@/adapters/storage";
 import type { PropertyType } from "@prisma/client";
 
 const FILTERS: { key: string; label: string; type?: PropertyType }[] = [
@@ -55,33 +54,6 @@ export default async function PropertiesPage({
     },
     orderBy: { nickname: "asc" },
   });
-
-  const photoIds = properties
-    .map((property) => property.photoDocumentId)
-    .filter((id): id is string => Boolean(id));
-  const photoDocs = photoIds.length
-    ? await prisma.document.findMany({
-        where: {
-          id: { in: photoIds },
-          organizationId: session.user.organizationId,
-          deletedAt: null,
-        },
-      })
-    : [];
-  const photoUrlByDocId = new Map<string, string>();
-  if (photoDocs.length) {
-    try {
-      const storage = getFileStorage();
-      await Promise.all(
-        photoDocs.map(async (doc) => {
-          const signed = await storage.getSignedDownloadUrl(doc.storageKey, 600);
-          photoUrlByDocId.set(doc.id, signed.url);
-        }),
-      );
-    } catch {
-      // Storage misconfigured — still render the list without photo URLs.
-    }
-  }
 
   const canAdd = hasPermission(session.user.permissions, PERMISSIONS.PROPERTIES_WRITE);
 
@@ -141,33 +113,11 @@ export default async function PropertiesPage({
             const manager = property.contacts[0]?.contact;
             const reminder = property.reminders[0];
             const ownerLabel = property.owners.map((o) => o.name).join(", ");
-            const photoUrl = property.photoDocumentId
-              ? photoUrlByDocId.get(property.photoDocumentId)
-              : undefined;
             return (
               <article
                 key={property.id}
-                className="grid gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 md:grid-cols-[180px_1fr_auto] md:items-center"
+                className="grid gap-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 md:grid-cols-[1fr_auto] md:items-center"
               >
-                <div
-                  className="relative min-h-36 overflow-hidden rounded-2xl bg-[var(--muted)] text-center text-base font-semibold text-[var(--muted-foreground)]"
-                  aria-hidden={photoUrl ? undefined : true}
-                >
-                  {photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={photoUrl}
-                      alt=""
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex min-h-36 items-center justify-center px-3">
-                      Property photo
-                      <br />
-                      not added yet
-                    </div>
-                  )}
-                </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-3xl font-semibold">{property.nickname}</h2>

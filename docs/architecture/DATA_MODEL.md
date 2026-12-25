@@ -40,7 +40,7 @@ Organization ──< Membership >── User
 - **RolePermission** — roleId, permissionId
 
 ### Property Core
-- **Property** — organizationId, nickname, type, address fields, ownershipEntityId, dateAcquired, purchasePrice, monthlyRent, leaseLengthMonths, leaseExpiresAt, photoDocumentId, status, timestamps, soft delete
+- **Property** — organizationId, nickname, type, address fields, ownershipEntityId, dateAcquired, purchasePrice, monthlyRent, leaseLengthMonths, leaseExpiresAt, status, timestamps, soft delete
 - **OwnershipEntity** — organizationId, name, entityType, taxIdEnc (encrypted sensitive)
 - **PropertyOwnership** — propertyId, ownershipEntityId, ownershipPercent, startDate, endDate
 - **PropertyOwner** — propertyId, name, email, phone, ownershipPercent (individual people who own)
