@@ -9,9 +9,8 @@ import { requirePermission, assertPropertyAccess } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { hasPermission } from "@/lib/auth";
-import { dollarsToCents } from "@/lib/accounting/money";
 import { parseAdditionalIncomeJson } from "@/lib/accounting/property-income";
-import { seedPropertyMonthlyIncome } from "@/services/ledger";
+import { syncPropertyProfileToWorksheet } from "@/services/ledger";
 import {
   isStandardHomeSystemKey,
   parseHomeSystemsJson,
@@ -343,25 +342,16 @@ export async function createPropertyAction(formData: FormData) {
       }
     }
 
-    const incomeSources: Array<{ name: string; monthlyCents: bigint }> = [];
-    const rentCents = dollarsToCents(data.monthlyRent);
-    if (rentCents && rentCents > BigInt(0)) {
-      incomeSources.push({ name: "Rental income", monthlyCents: rentCents });
-    }
-    for (const row of parseAdditionalIncomeJson(data.additionalIncomeJson)) {
-      const cents = dollarsToCents(row.monthlyAmount);
-      if (cents && cents > BigInt(0)) {
-        incomeSources.push({ name: row.name, monthlyCents: cents });
-      }
-    }
-    if (incomeSources.length) {
-      await seedPropertyMonthlyIncome({
-        organizationId,
-        propertyId: property.id,
-        userId: session.user.id,
-        sources: incomeSources,
-      });
-    }
+    const additionalIncome = parseAdditionalIncomeJson(data.additionalIncomeJson).filter(
+      (row) => row.name.trim() && row.monthlyAmount.trim(),
+    );
+    await syncPropertyProfileToWorksheet({
+      organizationId,
+      propertyId: property.id,
+      year: new Date().getUTCFullYear(),
+      userId: session.user.id,
+      additionalIncome,
+    });
 
     await writeAuditLog({
       organizationId,
@@ -495,6 +485,13 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   });
 
   await replaceOwners(propertyId, parseOwners(ownersJson));
+
+  await syncPropertyProfileToWorksheet({
+    organizationId: session.user.organizationId,
+    propertyId,
+    year: new Date().getUTCFullYear(),
+    userId: session.user.id,
+  });
 
   await writeAuditLog({
     organizationId: session.user.organizationId,
@@ -710,6 +707,13 @@ export async function saveInsurancePolicyAction(propertyId: string, formData: Fo
       },
     });
   }
+
+  await syncPropertyProfileToWorksheet({
+    organizationId: session.user.organizationId,
+    propertyId,
+    year: new Date().getUTCFullYear(),
+    userId: session.user.id,
+  });
 
   await writeAuditLog({
     organizationId: session.user.organizationId,

@@ -9,6 +9,7 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { dollarsToCents } from "@/lib/accounting/money";
 import { toSignedCentsForKind } from "@/lib/accounting/calc";
+import { MANUAL_NOTE } from "@/lib/accounting/property-profile-sync";
 import {
   createLedgerEntry,
   ensureDefaultCategories,
@@ -80,6 +81,8 @@ export async function saveWorksheetCellAction(formData: FormData) {
     month,
     desiredCents: clear ? null : desiredCents,
     userId: session.user.id,
+    // Manual cell edits must not be overwritten by property-profile sync.
+    notes: clear ? null : MANUAL_NOTE,
   });
 
   await writeAuditLog({
