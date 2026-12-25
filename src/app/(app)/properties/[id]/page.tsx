@@ -15,12 +15,10 @@ import { ArchivePropertyButton } from "@/components/properties/archive-property-
 import { PropertyPhotoUpload } from "@/components/properties/property-photo-upload";
 import { PropertyManagerForm } from "@/components/properties/property-manager-form";
 import { InsurancePolicyForm } from "@/components/properties/insurance-policy-form";
-import { HomeSystemsForm } from "@/components/properties/home-systems-form";
+import { HomeSystemsPanel } from "@/components/properties/home-systems-panel";
 import { PropertyFinancialsPanel } from "@/components/financials/property-financials-panel";
 import { getFileStorage } from "@/adapters/storage";
 import { buildPropertyYearWorksheet, listLedgerEntries } from "@/services/ledger";
-import { mergeHomeSystems } from "@/lib/home-systems";
-import { listPropertyHomeSystems } from "@/lib/home-systems-db";
 
 const TABS = [
   "overview",
@@ -93,13 +91,6 @@ export default async function PropertyDetailPage({
   });
 
   if (!property) notFound();
-
-  let homeSystems: Awaited<ReturnType<typeof listPropertyHomeSystems>> = [];
-  try {
-    homeSystems = await listPropertyHomeSystems(property.id);
-  } catch (error) {
-    console.error("property_home_systems_load_failed", error);
-  }
 
   const valuation = property.valuations[0];
   const tax = property.taxRecords[0];
@@ -468,11 +459,7 @@ export default async function PropertyDetailPage({
 
       {tab === "home-systems" ? (
         <section className="space-y-4">
-          <HomeSystemsForm
-            propertyId={property.id}
-            initialSystems={mergeHomeSystems(homeSystems)}
-            readOnly={!canEdit}
-          />
+          <HomeSystemsPanel propertyId={property.id} canEdit={canEdit} />
         </section>
       ) : null}
 
