@@ -15,7 +15,6 @@ import { ArchivePropertyButton } from "@/components/properties/archive-property-
 import { PropertyPhotoUpload } from "@/components/properties/property-photo-upload";
 import { PropertyManagerForm } from "@/components/properties/property-manager-form";
 import { InsurancePolicyForm } from "@/components/properties/insurance-policy-form";
-import { HomeSystemsPanel } from "@/components/properties/home-systems-panel";
 import { PropertyFinancialsPanel } from "@/components/financials/property-financials-panel";
 import { getFileStorage } from "@/adapters/storage";
 import { buildPropertyYearWorksheet, listLedgerEntries } from "@/services/ledger";
@@ -24,7 +23,6 @@ const TABS = [
   "overview",
   "financials",
   "maintenance",
-  "home-systems",
   "insurance",
   "documents",
   "emails",
@@ -42,12 +40,9 @@ export default async function PropertyDetailPage({
   const session = await requireSession();
   const { id } = await params;
   const query = await searchParams;
-  const requestedTab = query.tab;
-  const tab = (
-    requestedTab && TABS.includes(requestedTab as (typeof TABS)[number])
-      ? requestedTab
-      : "overview"
-  ) as (typeof TABS)[number];
+  const tab = (TABS.includes((query.tab as (typeof TABS)[number]) ?? "overview")
+    ? query.tab
+    : "overview") as (typeof TABS)[number];
   const ledgerYear = Number(query.year) || new Date().getFullYear();
 
   const access = await assertPropertyAccess(
@@ -260,11 +255,7 @@ export default async function PropertyDetailPage({
               }`}
               aria-current={active ? "page" : undefined}
             >
-              {item === "notes"
-                ? "Notes and History"
-                : item === "home-systems"
-                  ? "Home Systems"
-                  : item}
+              {item === "notes" ? "Notes and History" : item}
             </Link>
           );
         })}
@@ -454,12 +445,6 @@ export default async function PropertyDetailPage({
               </article>
             ))}
           </div>
-        </section>
-      ) : null}
-
-      {tab === "home-systems" ? (
-        <section className="space-y-4">
-          <HomeSystemsPanel propertyId={property.id} canEdit={canEdit} />
         </section>
       ) : null}
 
