@@ -4,6 +4,7 @@ import { requirePermission, assertPropertyAccess } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
 import { BackLink } from "@/components/layout/back-link";
 import { EditPropertyForm } from "@/components/properties/edit-property-form";
+import { formatOwnershipEin } from "@/lib/ownership-ein";
 
 export default async function EditPropertyPage({
   params,
@@ -70,6 +71,7 @@ export default async function EditPropertyPage({
           id: entity.id,
           name: entity.name,
           entityType: entity.entityType,
+          ein: formatOwnershipEin(entity.taxIdEnc),
         }))}
       />
     </div>

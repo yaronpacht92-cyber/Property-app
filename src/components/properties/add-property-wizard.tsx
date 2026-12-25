@@ -13,6 +13,7 @@ import {
   ADDITIONAL_INCOME_PRESETS,
   type AdditionalIncomeDraft,
 } from "@/lib/accounting/property-income";
+import { formatEin, isValidEin } from "@/lib/ein";
 
 const STEPS = [
   "Basic Information",
@@ -39,15 +40,24 @@ type OwnerDraft = {
   ownershipPercent: string;
 };
 
+type OwnershipEntityOption = {
+  id: string;
+  name: string;
+  entityType: string | null;
+  ein: string;
+};
+
 type Props = {
-  ownershipEntities: { id: string; name: string; entityType: string | null }[];
+  ownershipEntities: OwnershipEntityOption[];
 };
 
 export function AddPropertyWizard({ ownershipEntities }: Props) {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [ownershipMode, setOwnershipMode] = useState<"existing" | "new" | "none">("existing");
+  const [ownershipMode, setOwnershipMode] = useState<"existing" | "new" | "none">(
+    ownershipEntities.length ? "existing" : "new",
+  );
   const [owners, setOwners] = useState<OwnerDraft[]>([
     { name: "", email: "", phone: "", ownershipPercent: "" },
   ]);
@@ -64,6 +74,7 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
     ownershipEntityId: ownershipEntities[0]?.id || "",
     newEntityName: "",
     newEntityType: "LLC",
+    entityEin: ownershipEntities[0]?.ein || "",
     dateAcquired: "",
     purchasePrice: "",
     monthlyRent: "",
@@ -157,6 +168,10 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
       }
       if (ownershipMode === "existing" && !form.ownershipEntityId) {
         setError("Please choose an ownership entity, add a new one, or select no entity.");
+        return;
+      }
+      if (ownershipMode !== "none" && form.entityEin && !isValidEin(form.entityEin)) {
+        setError("EIN must be 9 digits (for example 12-3456789).");
         return;
       }
     }
@@ -301,7 +316,7 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
                   type="button"
                   onClick={() => {
                     setOwnershipMode("none");
-                    update("ownershipEntityId", "");
+                    setForm((prev) => ({ ...prev, ownershipEntityId: "", entityEin: "" }));
                   }}
                   className={`min-h-14 rounded-xl px-4 text-lg font-semibold ${
                     ownershipMode === "none" ? "bg-[var(--primary)] text-white" : "bg-[var(--muted)]"
@@ -315,7 +330,11 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
                     type="button"
                     onClick={() => {
                       setOwnershipMode("existing");
-                      update("ownershipEntityId", entity.id);
+                      setForm((prev) => ({
+                        ...prev,
+                        ownershipEntityId: entity.id,
+                        entityEin: entity.ein,
+                      }));
                     }}
                     className={`min-h-14 rounded-xl px-4 text-lg font-semibold ${
                       ownershipMode === "existing" && form.ownershipEntityId === entity.id
@@ -331,7 +350,7 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
                   type="button"
                   onClick={() => {
                     setOwnershipMode("new");
-                    update("ownershipEntityId", "");
+                    setForm((prev) => ({ ...prev, ownershipEntityId: "", entityEin: "" }));
                   }}
                   className={`min-h-14 rounded-xl px-4 text-lg font-semibold ${
                     ownershipMode === "new" ? "bg-[var(--primary)] text-white" : "bg-[var(--muted)]"
@@ -365,6 +384,22 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
                   </select>
                 </Field>
               </div>
+            ) : null}
+
+            {ownershipMode === "existing" || ownershipMode === "new" ? (
+              <Field
+                label="EIN (tax ID)"
+                tip="Employer Identification Number for this LLC or entity. Stored encrypted."
+              >
+                <Input
+                  value={form.entityEin}
+                  onChange={(e) => update("entityEin", formatEin(e.target.value))}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="12-3456789"
+                  maxLength={10}
+                />
+              </Field>
             ) : null}
 
             <div className="space-y-4">
@@ -695,6 +730,9 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
             </p>
             <p>Type: {TYPES.find((t) => t.value === form.propertyType)?.label}</p>
             <p>Ownership entity: {selectedEntityName}</p>
+            {ownershipMode !== "none" ? (
+              <p>EIN: {form.entityEin || "Not added yet"}</p>
+            ) : null}
             <p>
               Owners:{" "}
               {owners.filter((o) => o.name.trim()).map((o) => o.name).join(", ") || "Not added yet"}

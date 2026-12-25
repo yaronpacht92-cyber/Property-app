@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HelpTip } from "@/components/ui/help-tip";
+import { formatEin } from "@/lib/ein";
 import { updatePropertyBasicsAction } from "@/server/actions/properties";
 
 const ENTITY_TYPES = ["Trust", "LLC", "Corporation", "Partnership", "Individual", "Other"];
@@ -14,6 +15,13 @@ type OwnerDraft = {
   email: string;
   phone: string;
   ownershipPercent: string;
+};
+
+type OwnershipEntityOption = {
+  id: string;
+  name: string;
+  entityType: string | null;
+  ein: string;
 };
 
 type Props = {
@@ -37,7 +45,7 @@ type Props = {
     yearBuilt: string;
     owners: OwnerDraft[];
   };
-  ownershipEntities: { id: string; name: string; entityType: string | null }[];
+  ownershipEntities: OwnershipEntityOption[];
 };
 
 export function EditPropertyForm({ property, ownershipEntities }: Props) {
@@ -49,6 +57,10 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
   const [ownershipEntityId, setOwnershipEntityId] = useState(property.ownershipEntityId || "");
   const [newEntityName, setNewEntityName] = useState("");
   const [newEntityType, setNewEntityType] = useState("LLC");
+  const [entityEin, setEntityEin] = useState(() => {
+    const current = ownershipEntities.find((e) => e.id === property.ownershipEntityId);
+    return current?.ein || "";
+  });
   const [owners, setOwners] = useState<OwnerDraft[]>(
     property.owners.length
       ? property.owners
@@ -59,6 +71,12 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
     setOwners((prev) => prev.map((owner, i) => (i === index ? { ...owner, [key]: value } : owner)));
   }
 
+  function selectExistingEntity(entity: OwnershipEntityOption) {
+    setOwnershipMode("existing");
+    setOwnershipEntityId(entity.id);
+    setEntityEin(entity.ein);
+  }
+
   return (
     <form
       className="space-y-6 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6"
@@ -67,6 +85,7 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
         formData.set("ownershipEntityId", ownershipEntityId);
         formData.set("newEntityName", newEntityName);
         formData.set("newEntityType", newEntityType);
+        formData.set("entityEin", entityEin);
         formData.set(
           "ownersJson",
           JSON.stringify(owners.filter((owner) => owner.name.trim().length > 0)),
@@ -116,6 +135,7 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
             onClick={() => {
               setOwnershipMode("none");
               setOwnershipEntityId("");
+              setEntityEin("");
             }}
             className={`min-h-12 rounded-xl px-4 text-lg font-semibold ${
               ownershipMode === "none" ? "bg-[var(--primary)] text-white" : "bg-[var(--muted)]"
@@ -127,10 +147,7 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
             <button
               key={entity.id}
               type="button"
-              onClick={() => {
-                setOwnershipMode("existing");
-                setOwnershipEntityId(entity.id);
-              }}
+              onClick={() => selectExistingEntity(entity)}
               className={`min-h-12 rounded-xl px-4 text-lg font-semibold ${
                 ownershipMode === "existing" && ownershipEntityId === entity.id
                   ? "bg-[var(--primary)] text-white"
@@ -145,6 +162,7 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
             onClick={() => {
               setOwnershipMode("new");
               setOwnershipEntityId("");
+              setEntityEin("");
             }}
             className={`min-h-12 rounded-xl px-4 text-lg font-semibold ${
               ownershipMode === "new" ? "bg-[var(--primary)] text-white" : "bg-[var(--muted)]"
@@ -181,6 +199,25 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
               ))}
             </select>
           </div>
+        </div>
+      ) : null}
+
+      {ownershipMode === "existing" || ownershipMode === "new" ? (
+        <div className="space-y-2">
+          <Label htmlFor="entityEin" className="flex items-center">
+            EIN (tax ID)
+            <HelpTip text="Employer Identification Number for this LLC or entity. Stored encrypted. Clearing the field removes the saved EIN." />
+          </Label>
+          <Input
+            id="entityEin"
+            name="entityEin"
+            value={entityEin}
+            onChange={(e) => setEntityEin(formatEin(e.target.value))}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="12-3456789"
+            maxLength={10}
+          />
         </div>
       ) : null}
 

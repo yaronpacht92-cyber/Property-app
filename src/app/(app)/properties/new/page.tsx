@@ -3,6 +3,7 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { prisma } from "@/lib/db";
 import { BackLink } from "@/components/layout/back-link";
 import { AddPropertyWizard } from "@/components/properties/add-property-wizard";
+import { formatOwnershipEin } from "@/lib/ownership-ein";
 
 export default async function NewPropertyPage() {
   const session = await requirePermission(PERMISSIONS.PROPERTIES_WRITE);
@@ -41,6 +42,7 @@ export default async function NewPropertyPage() {
           id: e.id,
           name: e.name,
           entityType: e.entityType,
+          ein: formatOwnershipEin(e.taxIdEnc),
         }))}
       />
     </div>

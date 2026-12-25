@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { formatCurrency, formatDate, propertyTypeLabel } from "@/lib/utils";
+import { maskOwnershipEin } from "@/lib/ownership-ein";
 import { PropertyNotesForm } from "@/components/properties/notes-form";
 import { ValuationOverrideForm } from "@/components/properties/valuation-override-form";
 import { ArchivePropertyButton } from "@/components/properties/archive-property-button";
@@ -123,6 +124,7 @@ async function renderPropertyDetailPage({
   const manager = property.contacts.find((c) => c.role === "PROPERTY_MANAGER")?.contact;
   const otherContacts = property.contacts.filter((c) => c.role !== "PROPERTY_MANAGER");
   const ownerNames = property.owners.map((owner) => owner.name).filter(Boolean);
+  const ownershipEinMasked = maskOwnershipEin(property.ownershipEntity?.taxIdEnc);
   const canEdit = hasPermission(session.user.permissions, PERMISSIONS.PROPERTIES_WRITE);
   const canEditFinancials = hasPermission(session.user.permissions, PERMISSIONS.FINANCIALS_WRITE);
   const worksheet =
@@ -194,6 +196,7 @@ async function renderPropertyDetailPage({
             <p className="mt-2 text-lg text-[var(--muted-foreground)]">
               {propertyTypeLabel(property.propertyType)} · Owned by{" "}
               {property.ownershipEntity?.name || "Not set"}
+              {ownershipEinMasked ? ` · EIN ${ownershipEinMasked}` : ""}
               {ownerNames.length ? ` · ${ownerNames.join(", ")}` : ""}
             </p>
             <p className="mt-3 text-lg">
@@ -315,6 +318,7 @@ async function renderPropertyDetailPage({
                   ? ` (${property.ownershipEntity.entityType})`
                   : ""}
               </li>
+              <li>EIN: {ownershipEinMasked || "Not set"}</li>
               <li>
                 Owner(s):{" "}
                 {ownerNames.length
