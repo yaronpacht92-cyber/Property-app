@@ -207,6 +207,9 @@ export default async function PropertyDetailPage({
               <Link href={`/properties/${property.id}/edit`}>Edit Property</Link>
             </Button>
           ) : null}
+          <Button asChild variant="secondary">
+            <Link href={`/properties/${property.id}/home-systems`}>Home Systems</Link>
+          </Button>
           {canMaintain ? (
             <Button asChild>
               <Link href={`/properties/${property.id}/maintenance/new`}>Add Maintenance Record</Link>
