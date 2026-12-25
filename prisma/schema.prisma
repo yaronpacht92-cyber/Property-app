@@ -326,6 +326,7 @@ model Property {
   mortgages         Mortgage[]
   insurancePolicies InsurancePolicy[]
   maintenanceRecords MaintenanceRecord[]
+  homeSystems       PropertyHomeSystem[]
   documents         Document[]
   reminders         Reminder[]
   notes             Note[]
@@ -338,6 +339,23 @@ model Property {
   @@index([organizationId, deletedAt])
   @@index([organizationId, propertyType])
   @@index([leaseExpiresAt])
+}
+
+/// Install-year inventory for roofs, HVAC, water heaters, and custom systems.
+model PropertyHomeSystem {
+  id          String   @id @default(uuid()) @db.Uuid
+  propertyId  String   @db.Uuid
+  /** Stable key: ROOF, AC, FURNACE, WATER_HEATER, or CUSTOM:... */
+  systemKey   String
+  name        String
+  installYear Int?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, systemKey])
+  @@index([propertyId])
 }
 
 /// Individual people who own (or co-own) a property, with optional ownership share.

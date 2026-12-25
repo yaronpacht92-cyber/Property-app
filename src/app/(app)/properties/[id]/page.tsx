@@ -15,14 +15,17 @@ import { ArchivePropertyButton } from "@/components/properties/archive-property-
 import { PropertyPhotoUpload } from "@/components/properties/property-photo-upload";
 import { PropertyManagerForm } from "@/components/properties/property-manager-form";
 import { InsurancePolicyForm } from "@/components/properties/insurance-policy-form";
+import { HomeSystemsForm } from "@/components/properties/home-systems-form";
 import { PropertyFinancialsPanel } from "@/components/financials/property-financials-panel";
 import { getFileStorage } from "@/adapters/storage";
 import { buildPropertyYearWorksheet, listLedgerEntries } from "@/services/ledger";
+import { mergeHomeSystems } from "@/lib/home-systems";
 
 const TABS = [
   "overview",
   "financials",
   "maintenance",
+  "home-systems",
   "insurance",
   "documents",
   "emails",
@@ -68,6 +71,7 @@ export default async function PropertyDetailPage({
         orderBy: { completedAt: "desc" },
         take: 20,
       },
+      homeSystems: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
       documents: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 20 },
       reminders: {
         where: { deletedAt: null, status: { in: ["OVERDUE", "DUE_SOON", "UPCOMING"] } },
@@ -255,7 +259,11 @@ export default async function PropertyDetailPage({
               }`}
               aria-current={active ? "page" : undefined}
             >
-              {item === "notes" ? "Notes and History" : item}
+              {item === "notes"
+                ? "Notes and History"
+                : item === "home-systems"
+                  ? "Home Systems"
+                  : item}
             </Link>
           );
         })}
@@ -445,6 +453,16 @@ export default async function PropertyDetailPage({
               </article>
             ))}
           </div>
+        </section>
+      ) : null}
+
+      {tab === "home-systems" ? (
+        <section className="space-y-4">
+          <HomeSystemsForm
+            propertyId={property.id}
+            initialSystems={mergeHomeSystems(property.homeSystems)}
+            readOnly={!canEdit}
+          />
         </section>
       ) : null}
 

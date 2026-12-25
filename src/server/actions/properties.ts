@@ -12,6 +12,10 @@ import { hasPermission } from "@/lib/auth";
 import { dollarsToCents } from "@/lib/accounting/money";
 import { parseAdditionalIncomeJson } from "@/lib/accounting/property-income";
 import { seedPropertyMonthlyIncome } from "@/services/ledger";
+import {
+  isStandardHomeSystemKey,
+  parseHomeSystemsJson,
+} from "@/lib/home-systems";
 
 const ownerSchema = z.object({
   name: z.string().min(1).max(120),
@@ -722,4 +726,115 @@ export async function saveInsurancePolicyAction(propertyId: string, formData: Fo
   revalidatePath("/financials");
   revalidatePath("/home");
   return { success: "Insurance details saved." };
+}
+
+function parseInstallYear(raw: string): number | null | "invalid" {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!/^\d{4}$/.test(trimmed)) return "invalid";
+  const year = Number(trimmed);
+  const maxYear = new Date().getFullYear() + 1;
+  if (year < 1800 || year > maxYear) return "invalid";
+  return year;
+}
+
+export async function saveHomeSystemsAction(propertyId: string, formData: FormData) {
+  const session = await requirePermission(PERMISSIONS.PROPERTIES_WRITE);
+  const property = await assertPropertyAccess(
+    propertyId,
+    session.user.organizationId,
+    session.user.id,
+    session.user.roleKey,
+  );
+  if (!property) return { error: "We could not find that property." };
+
+  const drafts = parseHomeSystemsJson(String(formData.get("systemsJson") ?? ""));
+  if (!drafts.length) {
+    return { error: "Please keep the standard home systems on the list." };
+  }
+
+  const normalized: Array<{
+    systemKey: string;
+    name: string;
+    installYear: number | null;
+    sortOrder: number;
+  }> = [];
+
+  for (const draft of drafts) {
+    const year = parseInstallYear(draft.installYear);
+    if (year === "invalid") {
+      return {
+        error: `Enter a valid four-digit install year for ${draft.name || "each system"}, or leave it blank.`,
+      };
+    }
+    if (!draft.isStandard && !draft.name.trim()) {
+      return { error: "Please name each custom home system, or remove the empty row." };
+    }
+    normalized.push({
+      systemKey: draft.systemKey,
+      name: draft.name.trim(),
+      installYear: year,
+      sortOrder: draft.sortOrder,
+    });
+  }
+
+  const existing = await prisma.propertyHomeSystem.findMany({
+    where: { propertyId },
+  });
+  const nextKeys = new Set(normalized.map((row) => row.systemKey));
+
+  await prisma.$transaction(async (tx) => {
+    for (const row of normalized) {
+      await tx.propertyHomeSystem.upsert({
+        where: {
+          propertyId_systemKey: {
+            propertyId,
+            systemKey: row.systemKey,
+          },
+        },
+        create: {
+          propertyId,
+          systemKey: row.systemKey,
+          name: row.name,
+          installYear: row.installYear,
+          sortOrder: row.sortOrder,
+        },
+        update: {
+          name: row.name,
+          installYear: row.installYear,
+          sortOrder: row.sortOrder,
+        },
+      });
+    }
+
+    const removable = existing.filter(
+      (row) => !nextKeys.has(row.systemKey) && !isStandardHomeSystemKey(row.systemKey),
+    );
+    if (removable.length) {
+      await tx.propertyHomeSystem.deleteMany({
+        where: {
+          propertyId,
+          id: { in: removable.map((row) => row.id) },
+        },
+      });
+    }
+  });
+
+  await writeAuditLog({
+    organizationId: session.user.organizationId,
+    actorUserId: session.user.id,
+    action: "home_systems.updated",
+    entityType: "PropertyHomeSystem",
+    entityId: propertyId,
+    summary: `Updated home systems for ${property.nickname}`,
+    metadata: {
+      systems: normalized.map((row) => ({
+        systemKey: row.systemKey,
+        installYear: row.installYear,
+      })),
+    },
+  });
+
+  revalidatePath(`/properties/${propertyId}`);
+  return { success: "Home systems saved." };
 }
