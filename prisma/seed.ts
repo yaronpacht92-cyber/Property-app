@@ -359,7 +359,6 @@ async function main() {
         annualTax: item.tax,
         authority: `${item.city} County (sample)`,
         parcelNumber: `SAMPLE-${property.nickname.replace(/\s/g, "").slice(0, 8).toUpperCase()}`,
-        jurisdiction: `${item.city}, ${item.state}`,
         dueDate: new Date(new Date().getFullYear(), 11, 31),
         paymentStatus: "DUE",
         source: "Sample data (seed)",

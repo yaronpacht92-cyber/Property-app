@@ -438,7 +438,6 @@ model PropertyTaxRecord {
   annualTax        Decimal?         @db.Decimal(14, 2)
   authority        String?
   parcelNumber     String?
-  jurisdiction     String?
   dueDate          DateTime?
   paymentStatus    TaxPaymentStatus @default(UNKNOWN)
   source           String           @default("manual")

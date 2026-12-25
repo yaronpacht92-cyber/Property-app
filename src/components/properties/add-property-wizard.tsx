@@ -78,7 +78,6 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
     estimatedValue: "",
     assessedValue: "",
     annualTaxes: "",
-    taxJurisdiction: "",
     bedrooms: "",
     bathrooms: "",
     squareFootage: "",
@@ -129,7 +128,6 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
             "leaseExpiresAt",
             "leaseLengthMonths",
             "monthlyManagementFee",
-            "taxJurisdiction",
           ].includes(key);
           if (preferOverwrite || !current) {
             (next as Record<string, string>)[key] = value;
@@ -606,12 +604,6 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
                 <Input value={form.annualTaxes} onChange={(e) => update("annualTaxes", e.target.value)} />
               </Field>
             </div>
-            <Field label="Tax jurisdiction">
-              <Input
-                value={form.taxJurisdiction}
-                onChange={(e) => update("taxJurisdiction", e.target.value)}
-              />
-            </Field>
             <div className="grid gap-4 md:grid-cols-3">
               <Field label="Bedrooms">
                 <Input
