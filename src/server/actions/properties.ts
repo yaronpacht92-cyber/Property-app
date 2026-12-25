@@ -9,6 +9,9 @@ import { requirePermission, assertPropertyAccess } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
 import { writeAuditLog } from "@/lib/audit";
 import { hasPermission } from "@/lib/auth";
+import { dollarsToCents } from "@/lib/accounting/money";
+import { parseAdditionalIncomeJson } from "@/lib/accounting/property-income";
+import { seedPropertyMonthlyIncome } from "@/services/ledger";
 
 const ownerSchema = z.object({
   name: z.string().min(1).max(120),
@@ -53,6 +56,7 @@ const basicSchema = z.object({
   insuranceRenewalDate: z.string().optional(),
   insurancePremium: z.string().optional(),
   ownersJson: z.string().optional(),
+  additionalIncomeJson: z.string().optional(),
 });
 
 function money(value?: string) {
@@ -334,6 +338,26 @@ export async function createPropertyAction(formData: FormData) {
           });
         }
       }
+    }
+
+    const incomeSources: Array<{ name: string; monthlyCents: bigint }> = [];
+    const rentCents = dollarsToCents(data.monthlyRent);
+    if (rentCents && rentCents > BigInt(0)) {
+      incomeSources.push({ name: "Rental income", monthlyCents: rentCents });
+    }
+    for (const row of parseAdditionalIncomeJson(data.additionalIncomeJson)) {
+      const cents = dollarsToCents(row.monthlyAmount);
+      if (cents && cents > BigInt(0)) {
+        incomeSources.push({ name: row.name, monthlyCents: cents });
+      }
+    }
+    if (incomeSources.length) {
+      await seedPropertyMonthlyIncome({
+        organizationId,
+        propertyId: property.id,
+        userId: session.user.id,
+        sources: incomeSources,
+      });
     }
 
     await writeAuditLog({

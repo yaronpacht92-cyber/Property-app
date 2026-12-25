@@ -9,6 +9,10 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { createPropertyAction } from "@/server/actions/properties";
 import { PropertyDocumentImport } from "@/components/properties/property-document-import";
 import type { ExtractedPropertyFields } from "@/lib/document-property-extract";
+import {
+  ADDITIONAL_INCOME_PRESETS,
+  type AdditionalIncomeDraft,
+} from "@/lib/accounting/property-income";
 
 const STEPS = [
   "Basic Information",
@@ -47,6 +51,9 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
   const [owners, setOwners] = useState<OwnerDraft[]>([
     { name: "", email: "", phone: "", ownershipPercent: "" },
   ]);
+  const [additionalIncome, setAdditionalIncome] = useState<AdditionalIncomeDraft[]>(
+    ADDITIONAL_INCOME_PRESETS.map((preset) => ({ name: preset.name, monthlyAmount: "" })),
+  );
   const [form, setForm] = useState({
     nickname: "",
     streetAddress: "",
@@ -164,6 +171,16 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
     setStep((s) => Math.max(s - 1, 0));
   }
 
+  function updateAdditionalIncome(
+    index: number,
+    key: keyof AdditionalIncomeDraft,
+    value: string,
+  ) {
+    setAdditionalIncome((prev) =>
+      prev.map((row, i) => (i === index ? { ...row, [key]: value } : row)),
+    );
+  }
+
   function submit() {
     const data = new FormData();
     Object.entries(form).forEach(([key, value]) => data.set(key, value));
@@ -171,6 +188,12 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
     data.set(
       "ownersJson",
       JSON.stringify(owners.filter((owner) => owner.name.trim().length > 0)),
+    );
+    data.set(
+      "additionalIncomeJson",
+      JSON.stringify(
+        additionalIncome.filter((row) => row.name.trim() && row.monthlyAmount.trim()),
+      ),
     );
     startTransition(async () => {
       const result = await createPropertyAction(data);
@@ -443,7 +466,10 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
         {step === 3 ? (
           <>
             <div className="grid gap-4 md:grid-cols-3">
-              <Field label="Current monthly rent" tip="What the tenant pays each month today.">
+              <Field
+                label="Current monthly rent"
+                tip="What the tenant pays each month today. This also fills Rental income on the property P&L for the rest of this year."
+              >
                 <Input
                   value={form.monthlyRent}
                   onChange={(e) => update("monthlyRent", e.target.value)}
@@ -466,10 +492,84 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
                 />
               </Field>
             </div>
+
+            <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-xl font-semibold">Additional monthly income</h3>
+                  <p className="mt-1 text-lg text-[var(--muted-foreground)]">
+                    Optional amounts for pet fees, late fees, and other income. These post to the
+                    property and portfolio P&amp;L for the remaining months of this year.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="small"
+                  onClick={() =>
+                    setAdditionalIncome((prev) => [...prev, { name: "", monthlyAmount: "" }])
+                  }
+                >
+                  Add income source
+                </Button>
+              </div>
+              <div className="space-y-3">
+                {additionalIncome.map((row, index) => {
+                  const preset = ADDITIONAL_INCOME_PRESETS.find((item) => item.name === row.name);
+                  return (
+                    <div
+                      key={`${row.name}-${index}`}
+                      className="grid gap-3 rounded-xl border border-[var(--border)] p-3 md:grid-cols-[1.4fr_1fr_auto]"
+                    >
+                      <Field label={index === 0 ? "Income source" : undefined}>
+                        <Input
+                          value={row.name}
+                          onChange={(e) => updateAdditionalIncome(index, "name", e.target.value)}
+                          placeholder="Example: Parking income"
+                          list="additional-income-presets"
+                        />
+                      </Field>
+                      <Field label={index === 0 ? "Amount / month" : undefined}>
+                        <Input
+                          value={row.monthlyAmount}
+                          onChange={(e) =>
+                            updateAdditionalIncome(index, "monthlyAmount", e.target.value)
+                          }
+                          placeholder={preset?.placeholder || "Example: 50"}
+                          inputMode="decimal"
+                        />
+                      </Field>
+                      <div className={index === 0 ? "flex items-end" : "flex items-center"}>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="small"
+                          onClick={() =>
+                            setAdditionalIncome((prev) =>
+                              prev.length === 1
+                                ? [{ name: "", monthlyAmount: "" }]
+                                : prev.filter((_, i) => i !== index),
+                            )
+                          }
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <datalist id="additional-income-presets">
+                {ADDITIONAL_INCOME_PRESETS.map((preset) => (
+                  <option key={preset.name} value={preset.name} />
+                ))}
+              </datalist>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-2">
               <Field
                 label="Property management fee / month"
-                tip="Optional. Included in the portfolio P&L."
+                tip="Optional planning figure. Enter it on the P&L worksheet if you want it posted."
               >
                 <Input
                   value={form.monthlyManagementFee}
@@ -609,6 +709,13 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
             </p>
             <p>Monthly rent: {form.monthlyRent || "Not added yet"}</p>
             <p>
+              Additional income:{" "}
+              {additionalIncome
+                .filter((row) => row.name.trim() && row.monthlyAmount.trim())
+                .map((row) => `${row.name} $${row.monthlyAmount}/mo`)
+                .join(" · ") || "None"}
+            </p>
+            <p>
               Lease: {form.leaseLengthMonths ? `${form.leaseLengthMonths} months` : "Length not set"}
               {form.leaseExpiresAt ? ` · Expires ${form.leaseExpiresAt}` : ""}
             </p>
@@ -655,16 +762,18 @@ function Field({
   tip,
   children,
 }: {
-  label: string;
+  label?: string;
   tip?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex items-center">
-        <Label>{label}</Label>
-        {tip ? <HelpTip text={tip} /> : null}
-      </div>
+      {label || tip ? (
+        <div className="flex items-center">
+          {label ? <Label>{label}</Label> : null}
+          {tip ? <HelpTip text={tip} /> : null}
+        </div>
+      ) : null}
       {children}
     </div>
   );

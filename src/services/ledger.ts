@@ -303,6 +303,79 @@ export async function setWorksheetDesiredTotal(input: {
   };
 }
 
+/**
+ * Seed monthly income totals onto the property P&L worksheet for the rest of the
+ * current calendar year (current month through December). Uses worksheet adjustments
+ * so amounts show on Financials without creating fake bank transactions.
+ */
+export async function seedPropertyMonthlyIncome(input: {
+  organizationId: string;
+  propertyId: string;
+  userId: string;
+  sources: Array<{ name: string; monthlyCents: Cents }>;
+  year?: number;
+  startMonth?: number;
+}) {
+  const sources = input.sources.filter((s) => s.monthlyCents > BigInt(0) && s.name.trim());
+  if (!sources.length) return { seeded: 0 };
+
+  await ensureDefaultCategories(input.organizationId);
+
+  const year = input.year ?? new Date().getUTCFullYear();
+  const startMonth = input.startMonth ?? new Date().getUTCMonth() + 1;
+
+  let seeded = 0;
+  for (const source of sources) {
+    const name = source.name.trim();
+    let category = await prisma.ledgerCategory.findFirst({
+      where: {
+        organizationId: input.organizationId,
+        archivedAt: null,
+        kind: "INCOME",
+        name: { equals: name, mode: "insensitive" },
+        OR: [{ propertyId: null }, { propertyId: input.propertyId }],
+      },
+      orderBy: [{ propertyId: "desc" }, { sortOrder: "asc" }],
+    });
+
+    if (!category) {
+      const maxSort = await prisma.ledgerCategory.aggregate({
+        where: {
+          organizationId: input.organizationId,
+          kind: "INCOME",
+          OR: [{ propertyId: null }, { propertyId: input.propertyId }],
+        },
+        _max: { sortOrder: true },
+      });
+      category = await prisma.ledgerCategory.create({
+        data: {
+          organizationId: input.organizationId,
+          propertyId: input.propertyId,
+          name,
+          kind: "INCOME",
+          sortOrder: (maxSort._max.sortOrder ?? 40) + 10,
+          isSystemDefault: false,
+        },
+      });
+    }
+
+    for (let month = startMonth; month <= 12; month += 1) {
+      await setWorksheetDesiredTotal({
+        organizationId: input.organizationId,
+        propertyId: input.propertyId,
+        categoryId: category.id,
+        year,
+        month,
+        desiredCents: source.monthlyCents,
+        userId: input.userId,
+      });
+      seeded += 1;
+    }
+  }
+
+  return { seeded };
+}
+
 export async function createLedgerEntry(input: {
   organizationId: string;
   propertyId: string | null;
