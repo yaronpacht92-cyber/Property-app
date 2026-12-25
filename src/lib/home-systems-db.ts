@@ -3,9 +3,9 @@ import { prisma } from "@/lib/db";
 let ensured = false;
 
 /**
- * Ensure the PropertyHomeSystem table exists.
- * Production can ship code before migrate lands on the runtime DB; create-if-missing
- * keeps property detail pages from crashing while migrations catch up.
+ * Ensure the PropertyHomeSystem table exists (save path only).
+ * Do not call this during property page render — DDL over a pooled Neon
+ * connection can fail and disturb the request.
  */
 export async function ensurePropertyHomeSystemTable() {
   if (ensured) return;
@@ -30,7 +30,6 @@ export async function ensurePropertyHomeSystemTable() {
     CREATE INDEX IF NOT EXISTS "PropertyHomeSystem_propertyId_idx"
       ON "PropertyHomeSystem"("propertyId")
   `);
-  // FK may already exist from the Prisma migration; ignore duplicate errors.
   try {
     await prisma.$executeRawUnsafe(`
       ALTER TABLE "PropertyHomeSystem"
@@ -42,12 +41,4 @@ export async function ensurePropertyHomeSystemTable() {
     // Constraint already present — fine.
   }
   ensured = true;
-}
-
-export async function listPropertyHomeSystems(propertyId: string) {
-  await ensurePropertyHomeSystemTable();
-  return prisma.propertyHomeSystem.findMany({
-    where: { propertyId },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-  });
 }
