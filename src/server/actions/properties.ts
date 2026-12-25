@@ -11,6 +11,8 @@ import { writeAuditLog } from "@/lib/audit";
 import { hasPermission } from "@/lib/auth";
 import { parseAdditionalIncomeJson } from "@/lib/accounting/property-income";
 import { syncPropertyProfileToWorksheet } from "@/services/ledger";
+import { encryptSecret } from "@/lib/crypto";
+import { isValidEin, normalizeEin } from "@/lib/ein";
 import {
   isStandardHomeSystemKey,
   parseHomeSystemsJson,
@@ -35,6 +37,7 @@ const basicSchema = z.object({
   ownershipEntityId: z.string().uuid().optional().or(z.literal("")),
   newEntityName: z.string().optional(),
   newEntityType: z.string().optional(),
+  entityEin: z.string().optional(),
   dateAcquired: z.string().optional(),
   purchasePrice: z.string().optional(),
   monthlyRent: z.string().optional(),
@@ -100,12 +103,22 @@ function parseOwners(raw?: string) {
   }
 }
 
+/** Encrypt EIN digits for storage. Empty input stores null (no EIN). */
+function encryptEinOrNull(raw: string | undefined): string | null {
+  const digits = normalizeEin(raw);
+  if (!digits) return null;
+  return encryptSecret(digits);
+}
+
 async function resolveOwnershipEntityId(input: {
   organizationId: string;
   ownershipMode?: string;
   ownershipEntityId?: string;
   newEntityName?: string;
   newEntityType?: string;
+  /** When provided (including empty), persist EIN on the entity. Omit to leave unchanged. */
+  entityEin?: string;
+  updateEin?: boolean;
 }) {
   if (input.ownershipMode === "none") return null;
 
@@ -115,6 +128,7 @@ async function resolveOwnershipEntityId(input: {
         organizationId: input.organizationId,
         name: input.newEntityName.trim(),
         entityType: input.newEntityType?.trim() || null,
+        taxIdEnc: input.updateEin ? encryptEinOrNull(input.entityEin) : null,
       },
     });
     return entity.id;
@@ -128,7 +142,16 @@ async function resolveOwnershipEntityId(input: {
         deletedAt: null,
       },
     });
-    return entity?.id ?? null;
+    if (!entity) return null;
+
+    // Allow setting/updating EIN for the selected LLC from the property profile.
+    if (input.updateEin) {
+      await prisma.ownershipEntity.update({
+        where: { id: entity.id },
+        data: { taxIdEnc: encryptEinOrNull(input.entityEin) },
+      });
+    }
+    return entity.id;
   }
 
   return null;
@@ -179,12 +202,18 @@ export async function createPropertyAction(formData: FormData) {
   }
 
   try {
+    if (data.entityEin && !isValidEin(data.entityEin)) {
+      return { error: "EIN must be 9 digits (for example 12-3456789)." };
+    }
+
     const ownershipEntityId = await resolveOwnershipEntityId({
       organizationId,
       ownershipMode: data.ownershipMode,
       ownershipEntityId: data.ownershipEntityId,
       newEntityName: data.newEntityName,
       newEntityType: data.newEntityType,
+      entityEin: data.entityEin,
+      updateEin: data.ownershipMode === "new" || data.ownershipMode === "existing",
     });
 
     const property = await prisma.property.create({
@@ -437,6 +466,7 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   const ownershipEntityIdRaw = String(formData.get("ownershipEntityId") ?? "");
   const newEntityName = String(formData.get("newEntityName") ?? "");
   const newEntityType = String(formData.get("newEntityType") ?? "");
+  const entityEin = String(formData.get("entityEin") ?? "");
   const monthlyRent = money(String(formData.get("monthlyRent") ?? ""));
   const leaseLengthMonths = months(String(formData.get("leaseLengthMonths") ?? ""));
   const leaseExpiresAtRaw = String(formData.get("leaseExpiresAt") ?? "");
@@ -452,6 +482,9 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   if (!nickname || !streetAddress || !city || !state || !zipCode) {
     return { error: "Please fill in the required address fields." };
   }
+  if (entityEin && !isValidEin(entityEin)) {
+    return { error: "EIN must be 9 digits (for example 12-3456789)." };
+  }
 
   const ownershipEntityId = await resolveOwnershipEntityId({
     organizationId: session.user.organizationId,
@@ -459,6 +492,8 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
     ownershipEntityId: ownershipEntityIdRaw,
     newEntityName,
     newEntityType,
+    entityEin,
+    updateEin: ownershipMode === "new" || ownershipMode === "existing",
   });
 
   await prisma.property.update({
