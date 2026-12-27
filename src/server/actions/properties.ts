@@ -14,6 +14,8 @@ import { syncPropertyProfileToWorksheet } from "@/services/ledger";
 import { encryptSecret } from "@/lib/crypto";
 import { isValidEin, normalizeEin } from "@/lib/ein";
 import {
+  isRoofAgeBandValue,
+  isRoofSystemKey,
   isStandardHomeSystemKey,
   parseHomeSystemsJson,
 } from "@/lib/home-systems";
@@ -797,23 +799,60 @@ export async function saveHomeSystemsAction(propertyId: string, formData: FormDa
     systemKey: string;
     name: string;
     installYear: number | null;
+    ageSource: string | null;
+    inspectionYear: number | null;
+    estimatedAgeBand: string | null;
     sortOrder: number;
   }> = [];
 
   for (const draft of drafts) {
-    const year = parseInstallYear(draft.installYear);
-    if (year === "invalid") {
-      return {
-        error: `Enter a valid four-digit install year for ${draft.name || "each system"}, or leave it blank.`,
-      };
-    }
     if (!draft.isStandard && !draft.name.trim()) {
       return { error: "Please name each custom home system, or remove the empty row." };
     }
+
+    const isRoof = isRoofSystemKey(draft.systemKey);
+    const ageSource = isRoof && draft.ageSource === "estimated" ? "estimated" : "exact";
+
+    let installYear: number | null = null;
+    let inspectionYear: number | null = null;
+    let estimatedAgeBand: string | null = null;
+
+    if (isRoof && ageSource === "estimated") {
+      const year = parseInstallYear(draft.inspectionYear);
+      if (year === "invalid") {
+        return {
+          error: "Enter a valid four-digit inspection year for the roof, or leave it blank.",
+        };
+      }
+      inspectionYear = year;
+      const band = draft.estimatedAgeBand.trim();
+      if (band && !isRoofAgeBandValue(band)) {
+        return { error: "Choose a valid estimated age range for the roof." };
+      }
+      estimatedAgeBand = band || null;
+      // Keep exact install year cleared while estimated mode is active.
+      installYear = null;
+    } else {
+      const year = parseInstallYear(draft.installYear);
+      if (year === "invalid") {
+        return {
+          error: `Enter a valid four-digit install year for ${draft.name || "each system"}, or leave it blank.`,
+        };
+      }
+      installYear = year;
+      if (isRoof) {
+        inspectionYear = null;
+        estimatedAgeBand = null;
+      }
+    }
+
     normalized.push({
       systemKey: draft.systemKey,
       name: draft.name.trim(),
-      installYear: year,
+      installYear,
+      ageSource: isRoof ? ageSource : null,
+      inspectionYear: isRoof ? inspectionYear : null,
+      estimatedAgeBand: isRoof ? estimatedAgeBand : null,
       sortOrder: draft.sortOrder,
     });
   }
@@ -839,11 +878,17 @@ export async function saveHomeSystemsAction(propertyId: string, formData: FormDa
           systemKey: row.systemKey,
           name: row.name,
           installYear: row.installYear,
+          ageSource: row.ageSource,
+          inspectionYear: row.inspectionYear,
+          estimatedAgeBand: row.estimatedAgeBand,
           sortOrder: row.sortOrder,
         },
         update: {
           name: row.name,
           installYear: row.installYear,
+          ageSource: row.ageSource,
+          inspectionYear: row.inspectionYear,
+          estimatedAgeBand: row.estimatedAgeBand,
           sortOrder: row.sortOrder,
         },
       });
@@ -873,10 +918,14 @@ export async function saveHomeSystemsAction(propertyId: string, formData: FormDa
       systems: normalized.map((row) => ({
         systemKey: row.systemKey,
         installYear: row.installYear,
+        ageSource: row.ageSource,
+        inspectionYear: row.inspectionYear,
+        estimatedAgeBand: row.estimatedAgeBand,
       })),
     },
   });
 
   revalidatePath(`/properties/${propertyId}`);
+  revalidatePath(`/properties/${propertyId}/home-systems`);
   return { success: "Home systems saved." };
 }
