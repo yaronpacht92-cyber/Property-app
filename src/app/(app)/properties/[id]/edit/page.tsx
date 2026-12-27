@@ -106,7 +106,6 @@ export default async function EditPropertyPage({
           monthlyManagementFee: property.monthlyManagementFee?.toString() || "",
           otherMonthlyExpenses: property.otherMonthlyExpenses?.toString() || "",
           estimatedValue: valuation?.estimatedValue?.toString() || "",
-          assessedValue: tax?.assessedValue?.toString() || "",
           annualTaxes: tax?.annualTax?.toString() || "",
           bedrooms: property.bedrooms?.toString() || "",
           bathrooms: property.bathrooms?.toString() || "",

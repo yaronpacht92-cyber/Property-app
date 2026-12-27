@@ -55,7 +55,6 @@ type Props = {
     monthlyManagementFee: string;
     otherMonthlyExpenses: string;
     estimatedValue: string;
-    assessedValue: string;
     annualTaxes: string;
     bedrooms: string;
     bathrooms: string;
@@ -620,25 +619,14 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
             inputMode="decimal"
           />
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="assessedValue">Assessed value</Label>
-            <Input
-              id="assessedValue"
-              name="assessedValue"
-              defaultValue={property.assessedValue}
-              inputMode="decimal"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="annualTaxes">Annual property taxes</Label>
-            <Input
-              id="annualTaxes"
-              name="annualTaxes"
-              defaultValue={property.annualTaxes}
-              inputMode="decimal"
-            />
-          </div>
+        <div className="space-y-2">
+          <Label htmlFor="annualTaxes">Annual property taxes</Label>
+          <Input
+            id="annualTaxes"
+            name="annualTaxes"
+            defaultValue={property.annualTaxes}
+            inputMode="decimal"
+          />
         </div>
       </fieldset>
 

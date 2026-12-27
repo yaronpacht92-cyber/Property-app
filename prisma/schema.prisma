@@ -439,7 +439,6 @@ model PropertyValuation {
 model PropertyTaxRecord {
   id               String           @id @default(uuid()) @db.Uuid
   propertyId       String           @db.Uuid
-  assessedValue    Decimal?         @db.Decimal(14, 2)
   annualTax        Decimal?         @db.Decimal(14, 2)
   authority        String?
   parcelNumber     String?

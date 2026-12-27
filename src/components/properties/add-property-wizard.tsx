@@ -90,7 +90,6 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
     tenantEmail: "",
     tenantNotes: "",
     estimatedValue: "",
-    assessedValue: "",
     annualTaxes: "",
     bedrooms: "",
     bathrooms: "",
@@ -124,7 +123,6 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
             "nickname",
             "purchasePrice",
             "estimatedValue",
-            "assessedValue",
             "annualTaxes",
             "monthlyRent",
             "bedrooms",
@@ -689,17 +687,9 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
                 onChange={(e) => update("estimatedValue", e.target.value)}
               />
             </Field>
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Assessed value">
-                <Input
-                  value={form.assessedValue}
-                  onChange={(e) => update("assessedValue", e.target.value)}
-                />
-              </Field>
-              <Field label="Annual property taxes">
-                <Input value={form.annualTaxes} onChange={(e) => update("annualTaxes", e.target.value)} />
-              </Field>
-            </div>
+            <Field label="Annual property taxes">
+              <Input value={form.annualTaxes} onChange={(e) => update("annualTaxes", e.target.value)} />
+            </Field>
             <div className="grid gap-4 md:grid-cols-3">
               <Field label="Bedrooms">
                 <Input
