@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { formatCents } from "@/lib/accounting/money";
-import { ScrollableDataTable } from "@/components/ui/scrollable-data-table";
 
 type Sheet = {
   totals: {
@@ -39,70 +38,89 @@ export function PortfolioComparison({
     { key: "cashFlow", label: "Cash flow" },
   ];
 
-  const propertyCount = properties.length;
-  const minWidthClass =
-    propertyCount > 4
-      ? "min-w-[64rem]"
-      : propertyCount > 2
-        ? "min-w-[48rem]"
-        : undefined;
+  const columns: Array<{
+    id: string;
+    label: string;
+    href: string;
+    values: Record<string, bigint>;
+  }> = [
+    ...properties.map((p) => ({
+      id: p.id,
+      label: p.nickname,
+      href: `/financials?view=property&propertyId=${p.id}&year=${year}`,
+      values: Object.fromEntries(
+        metrics.map((m) => [m.key, byId.get(p.id)?.totals[m.key] ?? BigInt(0)]),
+      ) as Record<string, bigint>,
+    })),
+    {
+      id: "shared",
+      label: "Shared overhead",
+      href: `/financials?view=shared&year=${year}`,
+      values: Object.fromEntries(metrics.map((m) => [m.key, shared.totals[m.key]])) as Record<
+        string,
+        bigint
+      >,
+    },
+  ];
+
+  const portfolioTotals = Object.fromEntries(
+    metrics.map((m) => [
+      m.key,
+      columns.reduce((sum, col) => sum + (col.values[m.key] ?? BigInt(0)), BigInt(0)),
+    ]),
+  ) as Record<string, bigint>;
 
   return (
     <div className="min-w-0 space-y-4">
       <h2 className="text-2xl font-semibold">{year} property comparison</h2>
-      <ScrollableDataTable
-        stickyFirstColumn
-        maxHeightClassName="max-h-[min(60vh,28rem)]"
-        tableClassName={minWidthClass}
-      >
-        <thead className="sticky top-0 z-[4] bg-[var(--muted)]">
-          <tr>
-            <th className="bg-[var(--muted)] px-3 py-3 font-semibold">Metric</th>
-            {properties.map((p) => (
-              <th key={p.id} className="px-3 py-3 text-right font-semibold">
-                <Link href={`/properties/${p.id}?tab=financials&year=${year}`} className="underline">
-                  {p.nickname}
-                </Link>
-              </th>
-            ))}
-            <th className="px-3 py-3 text-right font-semibold">Shared overhead</th>
-            <th className="px-3 py-3 text-right font-semibold">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {metrics.map((m) => {
-            const values = properties.map((p) => byId.get(p.id)?.totals[m.key] ?? BigInt(0));
-            const sharedVal = shared.totals[m.key];
-            const total = values.reduce((s, v) => s + v, BigInt(0)) + sharedVal;
-            return (
-              <tr key={m.key} className="border-t border-[var(--border)]">
-                <td className="bg-white px-3 py-2 font-medium">{m.label}</td>
-                {values.map((v, i) => (
-                  <td key={properties[i].id} className="financial-table-cell-num px-3 py-2 text-right">
-                    <Link
-                      href={`/financials?view=property&propertyId=${properties[i].id}&year=${year}`}
-                      className="hover:underline"
-                    >
-                      {formatCents(v)}
-                    </Link>
-                  </td>
-                ))}
-                <td className="financial-table-cell-num px-3 py-2 text-right">
-                  <Link href={`/financials?view=shared&year=${year}`} className="hover:underline">
-                    {formatCents(sharedVal)}
-                  </Link>
-                </td>
-                <td className="financial-table-cell-num px-3 py-2 text-right font-semibold">
-                  {formatCents(total)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </ScrollableDataTable>
       <p className="text-[var(--muted-foreground)]">
-        Click a property amount to open that property&apos;s editable worksheet. Shared overhead is
-        tracked once and never auto-copied onto properties.
+        Each property is listed vertically so the full comparison fits the page width.
+      </p>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {columns.map((col) => (
+          <article
+            key={col.id}
+            className="rounded-2xl border border-[var(--border)] bg-white p-4"
+          >
+            <h3 className="text-xl font-semibold">
+              <Link href={col.href} className="underline-offset-2 hover:underline">
+                {col.label}
+              </Link>
+            </h3>
+            <dl className="mt-3 space-y-2">
+              {metrics.map((m) => (
+                <div key={m.key} className="flex items-baseline justify-between gap-3">
+                  <dt className="text-[var(--muted-foreground)]">{m.label}</dt>
+                  <dd className="financial-table-cell-num font-medium">
+                    <Link href={col.href} className="hover:underline">
+                      {formatCents(col.values[m.key] ?? BigInt(0))}
+                    </Link>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+
+        <article className="rounded-2xl border border-[var(--border-strong)] bg-[var(--muted)] p-4 sm:col-span-2 xl:col-span-1">
+          <h3 className="text-xl font-semibold">Portfolio total</h3>
+          <dl className="mt-3 space-y-2">
+            {metrics.map((m) => (
+              <div key={m.key} className="flex items-baseline justify-between gap-3">
+                <dt className="text-[var(--muted-foreground)]">{m.label}</dt>
+                <dd className="financial-table-cell-num font-semibold">
+                  {formatCents(portfolioTotals[m.key] ?? BigInt(0))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </article>
+      </div>
+
+      <p className="text-[var(--muted-foreground)]">
+        Click a property to open its editable worksheet. Shared overhead is tracked once and never
+        auto-copied onto properties.
       </p>
     </div>
   );
