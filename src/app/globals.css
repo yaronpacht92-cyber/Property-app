@@ -260,7 +260,8 @@ a {
   border: 1px solid var(--border);
   border-radius: 1rem;
   background: #fff;
-  overflow: hidden;
+  /* Allow the table to grow with every property row; only children scroll horizontally. */
+  overflow: visible;
 }
 
 .portfolio-grid__scrollbar {
@@ -307,9 +308,11 @@ a {
 .portfolio-grid__viewport {
   width: 100%;
   min-width: 0;
-  max-height: min(78vh, 52rem);
-  overflow: auto;
-  overscroll-behavior: contain;
+  /* No max-height: every property row stays on the page (page scroll),
+     so none are hidden inside a clipped inner viewport. Horizontal scroll only. */
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
   scrollbar-gutter: stable;
   scrollbar-width: auto;
   scrollbar-color: var(--border-strong) var(--muted);

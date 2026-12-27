@@ -171,10 +171,18 @@ export function PortfolioComparison({
       <div>
         <h2 className="text-2xl font-semibold">{year} portfolio comparison</h2>
         <p className="mt-1 text-[var(--muted-foreground)]">
-          Showing all {properties.length} propert{properties.length === 1 ? "y" : "ies"} in this view,
-          including any with incomplete or blank financials. Metrics across the top; Portfolio total stays
-          pinned at the bottom.
+          All {properties.length} propert{properties.length === 1 ? "y" : "ies"} in this view are listed
+          below (including blank financials). Scroll the page to see every row; scroll sideways for more
+          metrics. Portfolio total stays at the bottom of the grid.
         </p>
+        {properties.length > 0 ? (
+          <p className="mt-3 text-base text-[var(--muted-foreground)]" aria-label="Properties in this view">
+            <span className="font-semibold text-[var(--foreground)]">
+              {properties.length} propert{properties.length === 1 ? "y" : "ies"}:
+            </span>{" "}
+            {properties.map((p) => p.nickname).join(" · ")}
+          </p>
+        ) : null}
       </div>
 
       <div className="portfolio-grid" role="region" aria-label={`${year} portfolio comparison grid`}>
@@ -267,7 +275,8 @@ export function PortfolioComparison({
         Portfolio total sums every property row plus shared overhead using the same annual figures as each
         worksheet. Percentage columns (OpEx / income %, NOI margin %) are calculated from those combined
         dollar totals — not by adding each property&apos;s percentage. Click a property name or amount to
-        open that worksheet. Ownership filters above still apply when selected.
+        open that worksheet. Ownership filters above still apply when selected. If a property is missing
+        here, check that it is not archived and that no ownership filter is selected.
       </p>
     </div>
   );
