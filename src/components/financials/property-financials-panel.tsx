@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert } from "@/components/ui/alert";
+import { ScrollableDataTable } from "@/components/ui/scrollable-data-table";
 import { formatCents, centsToInputDollars } from "@/lib/accounting/money";
 import { kindLabel } from "@/lib/accounting/defaults";
 import {
@@ -143,8 +144,14 @@ export function PropertyFinancialsPanel({
     });
   }
 
+  const editingRow = editing
+    ? rows.find((r) => r.category.id === editing.categoryId)
+    : null;
+  const editingCell =
+    editing && editingRow ? editingRow.cells[editing.month] : null;
+
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-3xl font-semibold">Profit &amp; Loss</h2>
@@ -226,116 +233,161 @@ export function PropertyFinancialsPanel({
             <CategoryManager propertyId={propertyId} />
           ) : null}
 
-          <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-white">
-            <table className="min-w-full border-collapse text-left text-base">
-              <thead className="sticky top-0 bg-[var(--muted)]">
-                <tr>
-                  <th className="sticky left-0 z-10 bg-[var(--muted)] px-3 py-3 font-semibold">Category</th>
-                  {(mode === "year" ? MONTHS.map((m, i) => ({ label: m, month: i + 1 })) : [{ label: MONTHS[monthFocus - 1], month: monthFocus }]).map(
-                    (col) => (
-                      <th key={col.month} className="px-2 py-3 text-right font-semibold">
-                        {col.label}
-                      </th>
-                    ),
-                  )}
-                  <th className="px-3 py-3 text-right font-semibold">Year total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {grouped.map((group) => (
-                  <FragmentSection key={group.kind} title={sectionTitle(group.kind)}>
-                    {group.rows.map((row) => (
-                      <tr key={row.category.id} className="border-t border-[var(--border)]">
-                        <td className="sticky left-0 bg-white px-3 py-2 font-medium">
-                          {row.category.name}
-                          {row.category.propertyId ? (
-                            <span className="ml-2 text-sm text-[var(--muted-foreground)]">(this property)</span>
-                          ) : null}
-                        </td>
-                        {(mode === "year" ? MONTHS.map((_, i) => i + 1) : [monthFocus]).map((m) => {
-                          const cell = row.cells[m];
-                          const isEditing =
-                            editing?.categoryId === row.category.id && editing.month === m;
-                          const blank = !cell.hasTransactions && !cell.hasAdjustment && cell.totalCents === "0";
-                          return (
-                            <td key={m} className="px-1 py-1 text-right align-middle">
-                              {isEditing ? (
-                                <div className="flex flex-col items-end gap-1">
-                                  <Input
-                                    className="w-28 text-right"
-                                    value={draft}
-                                    onChange={(e) => setDraft(e.target.value)}
-                                    autoFocus
-                                    inputMode="decimal"
-                                  />
-                                  {cell.hasTransactions ? (
-                                    <p className="max-w-[9rem] text-left text-xs text-[var(--muted-foreground)]">
-                                      Transactions: {formatCents(BigInt(cell.transactionCents))}. Saving sets the
-                                      month total; difference is stored as an adjustment.
-                                    </p>
-                                  ) : null}
-                                  <div className="flex gap-1">
-                                    <Button type="button" size="small" disabled={pending} onClick={() => saveCell(row.category.id, m)}>
-                                      Save
-                                    </Button>
-                                    <Button type="button" size="small" variant="outline" onClick={() => setEditing(null)}>
-                                      Cancel
-                                    </Button>
-                                    <Button type="button" size="small" variant="secondary" disabled={pending} onClick={() => saveCell(row.category.id, m, true)}>
-                                      Clear adj.
-                                    </Button>
-                                  </div>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className={`min-h-10 min-w-[4.5rem] rounded-lg px-2 text-right hover:bg-[var(--muted)] ${
-                                    blank ? "text-[var(--muted-foreground)]" : ""
-                                  } ${cell.hasAdjustment ? "font-semibold underline decoration-dotted" : ""}`}
-                                  onClick={() => openCell(row, m)}
-                                  disabled={!canEdit}
-                                  title={
-                                    cell.hasAdjustment
-                                      ? `Includes worksheet adjustment of ${formatCents(BigInt(cell.adjustmentCents))}`
-                                      : blank
-                                        ? "Not entered"
-                                        : "Click to edit"
-                                  }
-                                >
-                                  {blank ? "—" : formatCents(BigInt(cell.totalCents))}
-                                </button>
-                              )}
-                            </td>
-                          );
-                        })}
-                        <td className="px-3 py-2 text-right font-semibold">
-                          {formatCents(BigInt(row.annualCents))}
-                        </td>
-                      </tr>
-                    ))}
-                  </FragmentSection>
+          {editing && editingRow && editingCell ? (
+            <div className="rounded-2xl border border-[var(--border-strong)] bg-[var(--muted)] p-4">
+              <p className="text-lg font-semibold">
+                Edit {editingRow.category.name} · {MONTHS[editing.month - 1]} {year}
+              </p>
+              <div className="mt-3 flex flex-wrap items-end gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="cell-amount">Month total</Label>
+                  <Input
+                    id="cell-amount"
+                    className="w-36 text-right"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    autoFocus
+                    inputMode="decimal"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="small"
+                  disabled={pending}
+                  onClick={() => saveCell(editing.categoryId, editing.month)}
+                >
+                  Save
+                </Button>
+                <Button type="button" size="small" variant="outline" onClick={() => setEditing(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="small"
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() => saveCell(editing.categoryId, editing.month, true)}
+                >
+                  Clear adj.
+                </Button>
+              </div>
+              {editingCell.hasTransactions ? (
+                <p className="mt-2 text-sm text-[var(--muted-foreground)]">
+                  Transactions: {formatCents(BigInt(editingCell.transactionCents))}. Saving sets the
+                  month total; difference is stored as an adjustment.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <ScrollableDataTable
+            stickyFirstColumn
+            tableClassName={mode === "year" ? "min-w-[70rem]" : "min-w-[28rem]"}
+          >
+            <thead className="sticky top-0 z-[4] bg-[var(--muted)]">
+              <tr>
+                <th className="bg-[var(--muted)] px-3 py-3 font-semibold">Category</th>
+                {(mode === "year"
+                  ? MONTHS.map((m, i) => ({ label: m, month: i + 1 }))
+                  : [{ label: MONTHS[monthFocus - 1], month: monthFocus }]
+                ).map((col) => (
+                  <th
+                    key={col.month}
+                    className="min-w-[5rem] px-2 py-3 text-right font-semibold"
+                  >
+                    {col.label}
+                  </th>
                 ))}
-                <tr className="border-t-2 border-[var(--border-strong)] bg-[var(--muted)]">
-                  <td className="px-3 py-3 font-semibold">Net operating income (NOI)</td>
-                  <td colSpan={mode === "year" ? 12 : 1} />
-                  <td className="px-3 py-3 text-right font-semibold">{formatCents(BigInt(totals.noi))}</td>
-                </tr>
-                <tr className="bg-[var(--muted)]">
-                  <td className="px-3 py-3 font-semibold">Net profit / loss</td>
-                  <td colSpan={mode === "year" ? 12 : 1} />
-                  <td className="px-3 py-3 text-right font-semibold">{formatCents(BigInt(totals.netPnl))}</td>
-                </tr>
-                <tr className="bg-[var(--info-soft)]">
-                  <td className="px-3 py-3 font-semibold">Cash flow (excl. depreciation)</td>
-                  <td colSpan={mode === "year" ? 12 : 1} />
-                  <td className="px-3 py-3 text-right font-semibold">{formatCents(BigInt(totals.cashFlow))}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                <th className="min-w-[6.5rem] px-3 py-3 text-right font-semibold">Year total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {grouped.map((group) => (
+                <FragmentSection
+                  key={group.kind}
+                  title={sectionTitle(group.kind)}
+                  colSpan={(mode === "year" ? 12 : 1) + 2}
+                >
+                  {group.rows.map((row) => (
+                    <tr key={row.category.id} className="border-t border-[var(--border)]">
+                      <td className="max-w-[12rem] bg-white px-3 py-2 font-medium sm:max-w-[16rem]">
+                        <span className="line-clamp-2">{row.category.name}</span>
+                        {row.category.propertyId ? (
+                          <span className="ml-2 text-sm text-[var(--muted-foreground)]">
+                            (this property)
+                          </span>
+                        ) : null}
+                      </td>
+                      {(mode === "year" ? MONTHS.map((_, i) => i + 1) : [monthFocus]).map((m) => {
+                        const cell = row.cells[m];
+                        const isEditing =
+                          editing?.categoryId === row.category.id && editing.month === m;
+                        const blank =
+                          !cell.hasTransactions &&
+                          !cell.hasAdjustment &&
+                          cell.totalCents === "0";
+                        return (
+                          <td key={m} className="px-1 py-1 text-right align-middle">
+                            <button
+                              type="button"
+                              className={`financial-table-cell-num min-h-10 w-full min-w-[4.75rem] max-w-[6.5rem] rounded-lg px-2 text-right hover:bg-[var(--muted)] ${
+                                blank ? "text-[var(--muted-foreground)]" : ""
+                              } ${cell.hasAdjustment ? "font-semibold underline decoration-dotted" : ""} ${
+                                isEditing ? "ring-2 ring-[var(--ring)]" : ""
+                              }`}
+                              onClick={() => openCell(row, m)}
+                              disabled={!canEdit}
+                              title={
+                                cell.hasAdjustment
+                                  ? `Includes worksheet adjustment of ${formatCents(BigInt(cell.adjustmentCents))}`
+                                  : blank
+                                    ? "Not entered"
+                                    : "Click to edit"
+                              }
+                            >
+                              {blank ? "—" : formatCents(BigInt(cell.totalCents))}
+                            </button>
+                          </td>
+                        );
+                      })}
+                      <td className="financial-table-cell-num px-3 py-2 text-right font-semibold">
+                        {formatCents(BigInt(row.annualCents))}
+                      </td>
+                    </tr>
+                  ))}
+                </FragmentSection>
+              ))}
+              <tr className="border-t-2 border-[var(--border-strong)] bg-[var(--muted)]">
+                <td className="bg-[var(--muted)] px-3 py-3 font-semibold">
+                  Net operating income (NOI)
+                </td>
+                <td colSpan={mode === "year" ? 12 : 1} />
+                <td className="financial-table-cell-num px-3 py-3 text-right font-semibold">
+                  {formatCents(BigInt(totals.noi))}
+                </td>
+              </tr>
+              <tr className="bg-[var(--muted)]">
+                <td className="bg-[var(--muted)] px-3 py-3 font-semibold">Net profit / loss</td>
+                <td colSpan={mode === "year" ? 12 : 1} />
+                <td className="financial-table-cell-num px-3 py-3 text-right font-semibold">
+                  {formatCents(BigInt(totals.netPnl))}
+                </td>
+              </tr>
+              <tr className="bg-[var(--info-soft)]">
+                <td className="bg-[var(--info-soft)] px-3 py-3 font-semibold">
+                  Cash flow (excl. depreciation)
+                </td>
+                <td colSpan={mode === "year" ? 12 : 1} />
+                <td className="financial-table-cell-num px-3 py-3 text-right font-semibold">
+                  {formatCents(BigInt(totals.cashFlow))}
+                </td>
+              </tr>
+            </tbody>
+          </ScrollableDataTable>
           <p className="text-sm text-[var(--muted-foreground)]">
-            Dotted underline = worksheet adjustment on top of transactions. Em dash = not entered.
-            Calculated rows (NOI, net P&amp;L, cash flow) cannot be typed over.
+            Scroll sideways to see every month and the year total. Category names stay fixed on the
+            left. Dotted underline = worksheet adjustment on top of transactions. Em dash = not
+            entered. Calculated rows (NOI, net P&amp;L, cash flow) cannot be typed over.
           </p>
         </>
       ) : (
@@ -354,14 +406,19 @@ export function PropertyFinancialsPanel({
 function FragmentSection({
   title,
   children,
+  colSpan,
 }: {
   title: string;
   children: React.ReactNode;
+  colSpan: number;
 }) {
   return (
     <>
       <tr className="bg-[var(--surface)]">
-        <td colSpan={14} className="px-3 py-2 text-sm font-semibold uppercase tracking-wide text-[var(--brand)]">
+        <td
+          colSpan={colSpan}
+          className="bg-[var(--surface)] px-3 py-2 text-sm font-semibold uppercase tracking-wide text-[var(--brand)]"
+        >
           {title}
         </td>
       </tr>

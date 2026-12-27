@@ -113,7 +113,7 @@ export default async function FinancialsPage({
   }, 0);
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="min-w-0 space-y-6 animate-fade-up">
       <BackLink href="/home" label="Back to Home" />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

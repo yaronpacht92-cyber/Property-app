@@ -14,7 +14,7 @@ export function AppShell({
   currentPath?: string;
 }) {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen min-w-0 overflow-x-clip">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:text-lg"
@@ -44,7 +44,7 @@ export function AppShell({
           <PrimaryNav />
         </div>
       </header>
-      <main id="main-content" className="mx-auto max-w-7xl px-4 py-8 md:px-8">
+      <main id="main-content" className="mx-auto w-full min-w-0 max-w-7xl px-4 py-8 md:px-8">
         {children}
       </main>
     </div>
