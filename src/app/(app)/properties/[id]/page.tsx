@@ -120,7 +120,10 @@ async function renderPropertyDetailPage({
   const valuation = property.valuations[0];
   const tax = property.taxRecords[0];
   const manager = property.contacts.find((c) => c.role === "PROPERTY_MANAGER")?.contact;
-  const otherContacts = property.contacts.filter((c) => c.role !== "PROPERTY_MANAGER");
+  const tenant = property.contacts.find((c) => c.role === "TENANT")?.contact;
+  const otherContacts = property.contacts.filter(
+    (c) => c.role !== "PROPERTY_MANAGER" && c.role !== "TENANT",
+  );
   const ownerNames = property.owners.map((owner) => owner.name).filter(Boolean);
   const ownershipEinMasked = maskOwnershipEin(property.ownershipEntity?.taxIdEnc);
   const canEdit = hasPermission(session.user.permissions, PERMISSIONS.PROPERTIES_WRITE);
@@ -190,8 +193,9 @@ async function renderPropertyDetailPage({
             {property.leaseLengthMonths
               ? `${property.leaseLengthMonths} months`
               : "Length not set"}{" "}
-            · Expires {formatDate(property.leaseExpiresAt)} · Manager:{" "}
-            {manager?.name || "Not assigned"} · Last updated {formatDate(property.updatedAt)}
+            · Expires {formatDate(property.leaseExpiresAt)} · Tenant:{" "}
+            {tenant?.name || "Not set"} · Manager: {manager?.name || "Not assigned"} · Last updated{" "}
+            {formatDate(property.updatedAt)}
           </p>
           {property.reminders[0] ? (
             <p className="mt-3">
@@ -592,6 +596,35 @@ async function renderPropertyDetailPage({
 
       {tab === "contacts" ? (
         <section className="space-y-4">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div>
+              <h2 className="text-2xl font-semibold">Tenant</h2>
+              <p className="mt-1 text-base text-[var(--muted-foreground)]">
+                Current renter for this property. Edit from Edit Property.
+              </p>
+            </div>
+            {tenant ? (
+              <article className="mt-4 rounded-xl border border-[var(--border)] bg-white p-4">
+                <p className="text-xl font-semibold">{tenant.name}</p>
+                <p className="text-lg">
+                  {tenant.phone || "No phone"} · {tenant.email || "No email"}
+                </p>
+                {tenant.notes ? (
+                  <p className="mt-2 text-base text-[var(--muted-foreground)]">{tenant.notes}</p>
+                ) : null}
+              </article>
+            ) : (
+              <p className="mt-4 text-lg text-[var(--muted-foreground)]">No tenant on file yet.</p>
+            )}
+            {canEdit ? (
+              <div className="mt-4">
+                <Button asChild variant="secondary" size="small">
+                  <Link href={`/properties/${property.id}/edit`}>Edit tenant on property</Link>
+                </Button>
+              </div>
+            ) : null}
+          </div>
+
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
