@@ -189,7 +189,6 @@ async function main() {
       otherMonthlyExpenses: 85,
       value: 485000,
       tax: 9200,
-      assessed: 410000,
       managerId: manager.id,
       owners: [
         { name: "Pat Pacht", email: "admin@pachtfolio.local", ownershipPercent: 60 },
@@ -214,7 +213,6 @@ async function main() {
       otherMonthlyExpenses: 650,
       value: 2450000,
       tax: 38500,
-      assessed: 2100000,
       managerId: manager.id,
       owners: [{ name: "Pat Pacht", email: "admin@pachtfolio.local", ownershipPercent: 100 }],
       description: "Apartment building",
@@ -236,7 +234,6 @@ async function main() {
       otherMonthlyExpenses: 220,
       value: 1125000,
       tax: 21400,
-      assessed: 1000000,
       managerId: manager.id,
       owners: [
         { name: "Pat Pacht", ownershipPercent: 50 },
@@ -261,7 +258,6 @@ async function main() {
       otherMonthlyExpenses: 40,
       value: 210000,
       tax: 1800,
-      assessed: 150000,
       managerId: null,
       owners: [{ name: "Pat Pacht", ownershipPercent: 100 }],
       description: "Vacant land",
@@ -283,7 +279,6 @@ async function main() {
       otherMonthlyExpenses: 150,
       value: 695000,
       tax: 11200,
-      assessed: 620000,
       managerId: manager.id,
       owners: [
         { name: "Pat Pacht", ownershipPercent: 50 },
@@ -355,7 +350,6 @@ async function main() {
     await prisma.propertyTaxRecord.create({
       data: {
         propertyId: property.id,
-        assessedValue: item.assessed,
         annualTax: item.tax,
         authority: `${item.city} County (sample)`,
         parcelNumber: `SAMPLE-${property.nickname.replace(/\s/g, "").slice(0, 8).toUpperCase()}`,

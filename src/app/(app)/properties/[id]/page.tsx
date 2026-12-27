@@ -184,8 +184,7 @@ async function renderPropertyDetailPage({
           <p className="mt-3 text-lg">
             Est. value {formatCurrency(valuation?.estimatedValue?.toString())}
             {valuation?.isEstimated ? "*" : ""} · Monthly rent{" "}
-            {formatCurrency(property.monthlyRent?.toString())} · Assessed{" "}
-            {formatCurrency(tax?.assessedValue?.toString())} · Taxes{" "}
+            {formatCurrency(property.monthlyRent?.toString())} · Taxes{" "}
             {formatCurrency(tax?.annualTax?.toString())}/yr
           </p>
           <p className="mt-1 text-lg">

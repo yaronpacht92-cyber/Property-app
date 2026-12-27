@@ -53,7 +53,6 @@ const basicSchema = z.object({
   monthlyManagementFee: z.string().optional(),
   otherMonthlyExpenses: z.string().optional(),
   estimatedValue: z.string().optional(),
-  assessedValue: z.string().optional(),
   annualTaxes: z.string().optional(),
   bedrooms: z.string().optional(),
   bathrooms: z.string().optional(),
@@ -289,11 +288,10 @@ export async function createPropertyAction(formData: FormData) {
       });
     }
 
-    if (data.assessedValue || data.annualTaxes) {
+    if (data.annualTaxes) {
       await prisma.propertyTaxRecord.create({
         data: {
           propertyId: property.id,
-          assessedValue: money(data.assessedValue),
           annualTax: money(data.annualTaxes),
           source: "manual",
           isManualOverride: true,
@@ -490,7 +488,6 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   const monthlyManagementFee = money(String(formData.get("monthlyManagementFee") ?? ""));
   const otherMonthlyExpenses = money(String(formData.get("otherMonthlyExpenses") ?? ""));
   const estimatedValue = money(String(formData.get("estimatedValue") ?? ""));
-  const assessedValue = money(String(formData.get("assessedValue") ?? ""));
   const annualTaxes = money(String(formData.get("annualTaxes") ?? ""));
   const bedrooms = intOrNull(String(formData.get("bedrooms") ?? ""));
   const bathrooms = decimalOrNull(String(formData.get("bathrooms") ?? ""));
@@ -603,7 +600,7 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
     }
   }
 
-  if (assessedValue != null || annualTaxes != null) {
+  if (annualTaxes != null) {
     const latestTax = await prisma.propertyTaxRecord.findFirst({
       where: { propertyId },
       orderBy: { createdAt: "desc" },
@@ -612,8 +609,7 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
       await prisma.propertyTaxRecord.update({
         where: { id: latestTax.id },
         data: {
-          assessedValue: assessedValue ?? latestTax.assessedValue,
-          annualTax: annualTaxes ?? latestTax.annualTax,
+          annualTax: annualTaxes,
           source: "manual",
           isManualOverride: true,
           sourceUpdatedAt: new Date(),
@@ -623,7 +619,6 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
       await prisma.propertyTaxRecord.create({
         data: {
           propertyId,
-          assessedValue,
           annualTax: annualTaxes,
           source: "manual",
           isManualOverride: true,

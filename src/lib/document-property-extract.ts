@@ -13,7 +13,6 @@ export type ExtractedPropertyFields = {
   monthlyManagementFee?: string;
   otherMonthlyExpenses?: string;
   estimatedValue?: string;
-  assessedValue?: string;
   annualTaxes?: string;
   bedrooms?: string;
   bathrooms?: string;
@@ -154,11 +153,6 @@ export function mapPropertyFieldsFromText(rawText: string): ExtractionResult {
     /(?:estimated (?:market )?value|market value|appraised value)[:\s]*\$?\s*([\d,]+)/i,
   ]);
   if (estimated) fields.estimatedValue = cleanMoney(estimated);
-
-  const assessed = firstMatch(text, [
-    /(?:assessed value|assessment value|total assessed)[:\s]*\$?\s*([\d,]+)/i,
-  ]);
-  if (assessed) fields.assessedValue = cleanMoney(assessed);
 
   const taxes = firstMatch(text, [
     /(?:annual (?:property )?tax(?:es)?|property taxes?|tax amount)[:\s]*\$?\s*([\d,]+(?:\.\d{2})?)/i,

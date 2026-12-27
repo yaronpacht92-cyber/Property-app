@@ -9,7 +9,6 @@ describe("mapPropertyFieldsFromText", () => {
       Purchase Price: $285,000
       Closing Date: March 15, 2021
       Estimated Market Value: $310,000
-      Assessed Value: $103,400
       Annual Property Taxes: $1,240
       Bedrooms: 3
       Bathrooms: 2.5
@@ -26,7 +25,6 @@ describe("mapPropertyFieldsFromText", () => {
     expect(result.fields.zipCode).toBe("36109");
     expect(result.fields.purchasePrice).toBe("285000");
     expect(result.fields.estimatedValue).toBe("310000");
-    expect(result.fields.assessedValue).toBe("103400");
     expect(result.fields.annualTaxes).toBe("1240");
     expect(result.fields.bedrooms).toBe("3");
     expect(result.fields.bathrooms).toBe("2.5");

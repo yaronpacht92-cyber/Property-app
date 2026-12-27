@@ -49,7 +49,7 @@ Organization ──< Membership >── User
 
 ### Financial / Tax / Insurance
 - **PropertyValuation** — propertyId, estimatedValue, source, sourceUpdatedAt, isEstimated, isManualOverride, notes
-- **PropertyTaxRecord** — propertyId, assessedValue, annualTax, authority, parcelNumber, dueDate, paymentStatus, source, sourceUpdatedAt, isManualOverride
+- **PropertyTaxRecord** — propertyId, annualTax, authority, parcelNumber, dueDate, paymentStatus, source, sourceUpdatedAt, isManualOverride
 - **Mortgage** — propertyId, lender, accountNumberEnc, monthlyPayment, interestRate, maturityDate, status
 - **InsurancePolicy** — propertyId, carrier, policyNumber, policyType, coverageAmount, premium, effectiveDate, renewalDate, cancellationDate, status, agentContactId
 

@@ -171,7 +171,7 @@ export default async function IntegrationsPage({
       <IntegrationCard
         title="Property details"
         status="CONNECTED"
-        detail="Manual entry only. Enter estimated value, assessed value, taxes, beds, baths, square footage, lot size, and year built on each property. Pacht Investments does not scrape websites or pull third-party property feeds."
+        detail="Manual entry only. Enter estimated value, taxes, beds, baths, square footage, lot size, and year built on each property. Pacht Investments does not scrape websites or pull third-party property feeds."
       />
 
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
