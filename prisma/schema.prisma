@@ -563,7 +563,7 @@ model Reminder {
   dueDate        DateTime
   status         ReminderStatus @default(UPCOMING)
   assignedToId   String?        @db.Uuid
-  scheduleOffsets Json          @default("[90,60,30,7]")
+  scheduleOffsets Json          @default("[30]")
   notes          String?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt

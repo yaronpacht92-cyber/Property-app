@@ -37,7 +37,7 @@ export async function createOrganizationWithRoles(input: {
     data: {
       name: input.name.trim(),
       settings: input.settings ?? {
-        reminderDefaults: { insuranceRenewalDays: [90, 60, 30, 7] },
+        reminderDefaults: { insuranceRenewalDays: [30] },
       },
     },
   });

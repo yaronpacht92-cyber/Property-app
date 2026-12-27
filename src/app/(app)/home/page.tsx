@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { formatDate } from "@/lib/utils";
 import { AlertTriangle, Building2, CalendarClock, FileWarning, Wrench } from "lucide-react";
+import { resyncOrganizationDateReminders } from "@/services/date-reminders";
+import { refreshReminderStatuses } from "@/jobs/reminder-status";
 
 export default async function HomePage({
   searchParams,
@@ -22,6 +24,9 @@ export default async function HomePage({
     orgId,
     session.user.roleKey,
   );
+
+  await resyncOrganizationDateReminders(orgId);
+  await refreshReminderStatuses(orgId);
 
   const [propertyCount, reminders, recentProperties, email] = await Promise.all([
     prisma.property.count({ where: propertyFilter }),

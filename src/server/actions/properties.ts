@@ -18,6 +18,11 @@ import {
   parseHomeSystemsJson,
 } from "@/lib/home-systems";
 import { ensurePropertyHomeSystemTable } from "@/lib/home-systems-db";
+import { REMINDER_LEAD_DAYS } from "@/lib/reminders/lead-time";
+import {
+  syncInsuranceRenewalReminder,
+  syncLeaseExpirationReminder,
+} from "@/services/date-reminders";
 
 const ownerSchema = z.object({
   name: z.string().min(1).max(120),
@@ -256,24 +261,13 @@ export async function createPropertyAction(formData: FormData) {
 
     await replaceOwners(property.id, parseOwners(data.ownersJson));
 
-    if (data.leaseExpiresAt) {
-      const due = new Date(data.leaseExpiresAt);
-      if (due > new Date()) {
-        await prisma.reminder.create({
-          data: {
-            organizationId,
-            propertyId: property.id,
-            type: "LEASE_EXPIRATION",
-            title: `Lease expires — ${property.nickname}`,
-            description: "Review or renew the lease before it ends.",
-            dueDate: due,
-            status:
-              due.getTime() - Date.now() < 1000 * 60 * 60 * 24 * 30 ? "DUE_SOON" : "UPCOMING",
-            assignedToId: session.user.id,
-          },
-        });
-      }
-    }
+    await syncLeaseExpirationReminder({
+      organizationId,
+      propertyId: property.id,
+      propertyNickname: property.nickname,
+      leaseExpiresAt: data.leaseExpiresAt ? new Date(data.leaseExpiresAt) : null,
+      assignedToId: session.user.id,
+    });
 
     if (data.estimatedValue) {
       await prisma.propertyValuation.create({
@@ -340,7 +334,7 @@ export async function createPropertyAction(formData: FormData) {
           status: renewal
             ? renewal < new Date()
               ? "EXPIRED"
-              : renewal.getTime() - Date.now() < 1000 * 60 * 60 * 24 * 90
+              : renewal.getTime() - Date.now() < 1000 * 60 * 60 * 24 * REMINDER_LEAD_DAYS
                 ? "RENEWAL_COMING_UP"
                 : "ACTIVE"
             : premium || data.insuranceCarrier || data.insurancePolicyNumber
@@ -349,26 +343,13 @@ export async function createPropertyAction(formData: FormData) {
         },
       });
 
-      if (renewal) {
-        for (const days of [90, 60, 30, 7]) {
-          const due = new Date(renewal);
-          due.setDate(due.getDate() - days);
-          if (due < new Date()) continue;
-          await prisma.reminder.create({
-            data: {
-              organizationId,
-              propertyId: property.id,
-              type: "INSURANCE_RENEWAL",
-              title: `Insurance renewal in ${days} days — ${property.nickname}`,
-              description: `Reminder to review insurance for ${property.nickname}.`,
-              dueDate: due,
-              status: days <= 30 ? "DUE_SOON" : "UPCOMING",
-              assignedToId: session.user.id,
-              scheduleOffsets: [90, 60, 30, 7],
-            },
-          });
-        }
-      }
+      await syncInsuranceRenewalReminder({
+        organizationId,
+        propertyId: property.id,
+        propertyNickname: property.nickname,
+        renewalDate: renewal,
+        assignedToId: session.user.id,
+      });
     }
 
     const additionalIncome = parseAdditionalIncomeJson(data.additionalIncomeJson).filter(
@@ -521,6 +502,14 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
 
   await replaceOwners(propertyId, parseOwners(ownersJson));
 
+  await syncLeaseExpirationReminder({
+    organizationId: session.user.organizationId,
+    propertyId,
+    propertyNickname: nickname,
+    leaseExpiresAt: leaseExpiresAtRaw ? new Date(leaseExpiresAtRaw) : null,
+    assignedToId: session.user.id,
+  });
+
   await syncPropertyProfileToWorksheet({
     organizationId: session.user.organizationId,
     propertyId,
@@ -538,7 +527,9 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   });
 
   revalidatePath(`/properties/${propertyId}`);
+  revalidatePath("/reminders");
   revalidatePath("/financials");
+  revalidatePath("/home");
   redirect(`/properties/${propertyId}?saved=1`);
 }
 
@@ -678,7 +669,9 @@ export async function upsertPropertyManagerAction(propertyId: string, formData: 
 function insuranceStatusFor(renewal: Date | null) {
   if (!renewal) return "ACTIVE" as const;
   if (renewal < new Date()) return "EXPIRED" as const;
-  if (renewal.getTime() - Date.now() < 1000 * 60 * 60 * 24 * 90) return "RENEWAL_COMING_UP" as const;
+  if (renewal.getTime() - Date.now() < 1000 * 60 * 60 * 24 * REMINDER_LEAD_DAYS) {
+    return "RENEWAL_COMING_UP" as const;
+  }
   return "ACTIVE" as const;
 }
 
@@ -743,6 +736,14 @@ export async function saveInsurancePolicyAction(propertyId: string, formData: Fo
     });
   }
 
+  await syncInsuranceRenewalReminder({
+    organizationId: session.user.organizationId,
+    propertyId,
+    propertyNickname: property.nickname,
+    renewalDate,
+    assignedToId: session.user.id,
+  });
+
   await syncPropertyProfileToWorksheet({
     organizationId: session.user.organizationId,
     propertyId,
@@ -761,6 +762,7 @@ export async function saveInsurancePolicyAction(propertyId: string, formData: Fo
   });
 
   revalidatePath(`/properties/${propertyId}`);
+  revalidatePath("/reminders");
   revalidatePath("/financials");
   revalidatePath("/home");
   return { success: "Insurance details saved." };
