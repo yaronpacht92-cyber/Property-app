@@ -149,7 +149,7 @@ async function renderPropertyDetailPage({
   const canDelete = hasPermission(session.user.permissions, PERMISSIONS.PROPERTIES_DELETE);
 
   return (
-    <div className="space-y-6 animate-fade-up">
+    <div className="min-w-0 space-y-6 animate-fade-up">
       <BackLink href="/properties" label="Back to Properties" />
 
       {query.created ? (
