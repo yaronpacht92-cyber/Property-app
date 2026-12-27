@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { formatDate } from "@/lib/utils";
 import { ReminderActions } from "@/components/reminders/reminder-actions";
+import { resyncOrganizationDateReminders } from "@/services/date-reminders";
+import { refreshReminderStatuses } from "@/jobs/reminder-status";
 
 export default async function RemindersPage({
   searchParams,
@@ -17,6 +19,11 @@ export default async function RemindersPage({
 }) {
   const session = await requireSession();
   const params = await searchParams;
+
+  // Keep insurance/lease reminders aligned with entered dates (single 30-day notice).
+  await resyncOrganizationDateReminders(session.user.organizationId);
+  await refreshReminderStatuses(session.user.organizationId);
+
   const reminders = await prisma.reminder.findMany({
     where: {
       organizationId: session.user.organizationId,

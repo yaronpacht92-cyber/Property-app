@@ -52,7 +52,7 @@ async function main() {
     data: {
       name: "Pacht Family Properties (Sample)",
       settings: {
-        reminderDefaults: { insuranceRenewalDays: [90, 60, 30, 7] },
+        reminderDefaults: { insuranceRenewalDays: [30] },
         isSampleData: true,
       },
     },
