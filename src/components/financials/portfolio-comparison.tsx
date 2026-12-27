@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatCents } from "@/lib/accounting/money";
+import { FinancialSpreadsheet } from "@/components/ui/financial-spreadsheet";
 
 type Sheet = {
   totals: {
@@ -38,89 +39,78 @@ export function PortfolioComparison({
     { key: "cashFlow", label: "Cash flow" },
   ];
 
-  const columns: Array<{
-    id: string;
-    label: string;
-    href: string;
-    values: Record<string, bigint>;
-  }> = [
-    ...properties.map((p) => ({
-      id: p.id,
-      label: p.nickname,
-      href: `/financials?view=property&propertyId=${p.id}&year=${year}`,
-      values: Object.fromEntries(
-        metrics.map((m) => [m.key, byId.get(p.id)?.totals[m.key] ?? BigInt(0)]),
-      ) as Record<string, bigint>,
-    })),
-    {
-      id: "shared",
-      label: "Shared overhead",
-      href: `/financials?view=shared&year=${year}`,
-      values: Object.fromEntries(metrics.map((m) => [m.key, shared.totals[m.key]])) as Record<
-        string,
-        bigint
-      >,
-    },
-  ];
-
-  const portfolioTotals = Object.fromEntries(
-    metrics.map((m) => [
-      m.key,
-      columns.reduce((sum, col) => sum + (col.values[m.key] ?? BigInt(0)), BigInt(0)),
-    ]),
-  ) as Record<string, bigint>;
+  const valueColCount = properties.length + 2; // properties + shared + total
+  const metricShare = 14;
+  const valueShare = (100 - metricShare) / Math.max(valueColCount, 1);
 
   return (
     <div className="min-w-0 space-y-4">
       <h2 className="text-2xl font-semibold">{year} property comparison</h2>
-      <p className="text-[var(--muted-foreground)]">
-        Each property is listed vertically so the full comparison fits the page width.
-      </p>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {columns.map((col) => (
-          <article
-            key={col.id}
-            className="rounded-2xl border border-[var(--border)] bg-white p-4"
-          >
-            <h3 className="text-xl font-semibold">
-              <Link href={col.href} className="underline-offset-2 hover:underline">
-                {col.label}
-              </Link>
-            </h3>
-            <dl className="mt-3 space-y-2">
-              {metrics.map((m) => (
-                <div key={m.key} className="flex items-baseline justify-between gap-3">
-                  <dt className="text-[var(--muted-foreground)]">{m.label}</dt>
-                  <dd className="financial-table-cell-num font-medium">
-                    <Link href={col.href} className="hover:underline">
-                      {formatCents(col.values[m.key] ?? BigInt(0))}
-                    </Link>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </article>
-        ))}
-
-        <article className="rounded-2xl border border-[var(--border-strong)] bg-[var(--muted)] p-4 sm:col-span-2 xl:col-span-1">
-          <h3 className="text-xl font-semibold">Portfolio total</h3>
-          <dl className="mt-3 space-y-2">
-            {metrics.map((m) => (
-              <div key={m.key} className="flex items-baseline justify-between gap-3">
-                <dt className="text-[var(--muted-foreground)]">{m.label}</dt>
-                <dd className="financial-table-cell-num font-semibold">
-                  {formatCents(portfolioTotals[m.key] ?? BigInt(0))}
-                </dd>
-              </div>
+      <FinancialSpreadsheet caption={`${year} property comparison spreadsheet`}>
+        <colgroup>
+          <col style={{ width: `${metricShare}%` }} />
+          {Array.from({ length: valueColCount }, (_, i) => (
+            <col key={i} style={{ width: `${valueShare}%` }} />
+          ))}
+        </colgroup>
+        <thead>
+          <tr>
+            <th className="financial-spreadsheet__label">Metric</th>
+            {properties.map((p) => (
+              <th key={p.id} className="financial-spreadsheet__num" title={p.nickname}>
+                <Link
+                  href={`/properties/${p.id}?tab=financials&year=${year}`}
+                  className="underline"
+                >
+                  {p.nickname}
+                </Link>
+              </th>
             ))}
-          </dl>
-        </article>
-      </div>
-
+            <th className="financial-spreadsheet__num">Shared</th>
+            <th className="financial-spreadsheet__num">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {metrics.map((m) => {
+            const values = properties.map((p) => byId.get(p.id)?.totals[m.key] ?? BigInt(0));
+            const sharedVal = shared.totals[m.key];
+            const total = values.reduce((s, v) => s + v, BigInt(0)) + sharedVal;
+            return (
+              <tr key={m.key} className="border-t border-[var(--border)]">
+                <td className="financial-spreadsheet__label" title={m.label}>
+                  {m.label}
+                </td>
+                {values.map((v, i) => (
+                  <td key={properties[i].id} className="financial-spreadsheet__num">
+                    <Link
+                      href={`/financials?view=property&propertyId=${properties[i].id}&year=${year}`}
+                      className="hover:underline"
+                      title={formatCents(v)}
+                    >
+                      {formatCents(v)}
+                    </Link>
+                  </td>
+                ))}
+                <td className="financial-spreadsheet__num">
+                  <Link
+                    href={`/financials?view=shared&year=${year}`}
+                    className="hover:underline"
+                    title={formatCents(sharedVal)}
+                  >
+                    {formatCents(sharedVal)}
+                  </Link>
+                </td>
+                <td className="financial-spreadsheet__num font-semibold" title={formatCents(total)}>
+                  {formatCents(total)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </FinancialSpreadsheet>
       <p className="text-[var(--muted-foreground)]">
-        Click a property to open its editable worksheet. Shared overhead is tracked once and never
-        auto-copied onto properties.
+        Click a property amount to open that property&apos;s editable worksheet. Shared overhead is
+        tracked once and never auto-copied onto properties.
       </p>
     </div>
   );

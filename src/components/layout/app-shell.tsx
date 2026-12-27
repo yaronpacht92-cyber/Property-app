@@ -22,7 +22,7 @@ export function AppShell({
         Skip to main content
       </a>
       <header className="border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 md:px-8">
+        <div className="mx-auto flex w-full min-w-0 max-w-[92rem] flex-col gap-4 px-3 py-4 md:px-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="brand-mark text-3xl text-[var(--brand)] md:text-4xl">{APP_NAME}</p>
@@ -44,7 +44,7 @@ export function AppShell({
           <PrimaryNav />
         </div>
       </header>
-      <main id="main-content" className="mx-auto w-full min-w-0 max-w-7xl px-4 py-8 md:px-8">
+      <main id="main-content" className="mx-auto w-full min-w-0 max-w-[92rem] px-3 py-6 md:px-5 md:py-8">
         {children}
       </main>
     </div>

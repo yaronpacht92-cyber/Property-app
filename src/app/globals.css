@@ -133,3 +133,117 @@ a {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/*
+ * Fit-width financial spreadsheets.
+ * Desktop/laptop: table stays within the content column (no sideways scroll).
+ * Very narrow viewports: allow horizontal overflow as a last resort.
+ */
+.financial-spreadsheet {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.financial-spreadsheet__viewport {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: visible;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.financial-spreadsheet__table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: clamp(0.58rem, 0.38rem + 0.52vw, 0.82rem);
+  line-height: 1.2;
+}
+
+.financial-spreadsheet__table th,
+.financial-spreadsheet__table td {
+  padding: 0.28em 0.22em;
+  vertical-align: middle;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.financial-spreadsheet__table thead th {
+  background: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.financial-spreadsheet__table .financial-spreadsheet__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.financial-spreadsheet__table .financial-spreadsheet__num,
+.financial-spreadsheet__table .financial-table-cell-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.financial-spreadsheet__table .financial-spreadsheet__cell-btn {
+  display: block;
+  width: 100%;
+  min-height: 1.75rem;
+  margin: 0;
+  padding: 0.15em 0.1em;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.financial-spreadsheet__table .financial-spreadsheet__cell-btn:hover:not(:disabled) {
+  background: var(--muted);
+}
+
+.financial-spreadsheet__table .financial-spreadsheet__cell-btn:disabled {
+  cursor: default;
+}
+
+.financial-spreadsheet__table .financial-spreadsheet__cell-btn.is-blank {
+  color: var(--muted-foreground);
+}
+
+.financial-spreadsheet__table .financial-spreadsheet__cell-btn.is-adjusted {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+}
+
+.financial-spreadsheet__table .financial-spreadsheet__cell-btn.is-editing {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+@media (max-width: 720px) {
+  .financial-spreadsheet__viewport {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) var(--muted);
+  }
+
+  .financial-spreadsheet__table {
+    width: max(100%, 42rem);
+    table-layout: auto;
+  }
+}
