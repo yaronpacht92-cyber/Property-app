@@ -247,3 +247,174 @@ a {
     table-layout: auto;
   }
 }
+
+/*
+ * Portfolio P&L Excel-style comparison grid.
+ * Spacious columns, sticky property + header, dual horizontal scrollbars.
+ * Kept separate from property worksheet .financial-spreadsheet styles.
+ */
+.portfolio-grid {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: #fff;
+  overflow: hidden;
+}
+
+.portfolio-grid__scrollbar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 14px;
+  background: var(--muted);
+  scrollbar-width: auto;
+  scrollbar-color: var(--border-strong) var(--muted);
+}
+
+.portfolio-grid__scrollbar--top {
+  border-bottom: 1px solid var(--border);
+}
+
+.portfolio-grid__scrollbar::-webkit-scrollbar,
+.portfolio-grid__viewport::-webkit-scrollbar {
+  height: 12px;
+  width: 12px;
+}
+
+.portfolio-grid__scrollbar::-webkit-scrollbar-track,
+.portfolio-grid__viewport::-webkit-scrollbar-track {
+  background: var(--muted);
+}
+
+.portfolio-grid__scrollbar::-webkit-scrollbar-thumb,
+.portfolio-grid__viewport::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 2px solid var(--muted);
+}
+
+.portfolio-grid__scrollbar::-webkit-scrollbar-thumb:hover,
+.portfolio-grid__viewport::-webkit-scrollbar-thumb:hover {
+  background: var(--brand);
+}
+
+.portfolio-grid__scroll-spacer {
+  height: 1px;
+  min-width: 100%;
+}
+
+.portfolio-grid__viewport {
+  width: 100%;
+  min-width: 0;
+  max-height: min(70vh, 44rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: var(--border-strong) var(--muted);
+}
+
+.portfolio-grid__table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.portfolio-grid__table th,
+.portfolio-grid__table td {
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 0.7rem 0.85rem;
+  vertical-align: middle;
+  background: #fff;
+}
+
+.portfolio-grid__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--muted);
+  font-weight: 600;
+  white-space: normal;
+  min-width: 9.5rem;
+  max-width: 12rem;
+  text-align: right;
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.portfolio-grid__corner {
+  position: sticky !important;
+  left: 0;
+  top: 0;
+  z-index: 5 !important;
+  min-width: 14rem !important;
+  max-width: 18rem !important;
+  text-align: left !important;
+  background: var(--muted) !important;
+  box-shadow:
+    inset -1px 0 0 var(--border),
+    inset 0 -1px 0 var(--border);
+}
+
+.portfolio-grid__property {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  min-width: 14rem;
+  max-width: 18rem;
+  text-align: left;
+  font-weight: 600;
+  background: #fff;
+  box-shadow: inset -1px 0 0 var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.portfolio-grid__metric {
+  font-size: 0.88rem;
+}
+
+.portfolio-grid__metric--summary,
+.portfolio-grid__value--summary {
+  background: #f7fafc;
+}
+
+.portfolio-grid__table thead .portfolio-grid__metric--summary {
+  background: #e8eef5;
+}
+
+.portfolio-grid__value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  min-width: 9.5rem;
+}
+
+.portfolio-grid__row--shared .portfolio-grid__property,
+.portfolio-grid__row--shared .portfolio-grid__value {
+  background: var(--surface);
+}
+
+.portfolio-grid__row--shared .portfolio-grid__value--summary {
+  background: #eef2f7;
+}
+
+.portfolio-grid__row--total .portfolio-grid__property,
+.portfolio-grid__row--total .portfolio-grid__value {
+  background: var(--muted);
+  font-weight: 700;
+  border-top: 2px solid var(--border-strong);
+}
+
+.portfolio-grid__row--total .portfolio-grid__value--summary {
+  background: #e2eaf3;
+}
+
+.portfolio-grid__property--total {
+  background: var(--muted) !important;
+}

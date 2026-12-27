@@ -209,9 +209,48 @@ export default async function FinancialsPage({
       {view === "comparison" ? (
         <PortfolioComparison
           year={year}
-          properties={properties}
-          worksheets={comparison.worksheets}
-          shared={comparison.shared}
+          properties={properties.map((p) => ({ id: p.id, nickname: p.nickname }))}
+          worksheets={comparison.worksheets.map((w) => ({
+            propertyId: w.propertyId,
+            sheet: {
+              totals: {
+                income: w.sheet.totals.income.toString(),
+                operatingExpenses: w.sheet.totals.operatingExpenses.toString(),
+                noi: w.sheet.totals.noi.toString(),
+                otherPnlExpenses: w.sheet.totals.otherPnlExpenses.toString(),
+                netPnl: w.sheet.totals.netPnl.toString(),
+                cashFlow: w.sheet.totals.cashFlow.toString(),
+              },
+              rows: w.sheet.rows.map((row) => ({
+                category: {
+                  id: row.category.id,
+                  name: row.category.name,
+                  kind: row.category.kind,
+                  propertyId: row.category.propertyId,
+                },
+                annualCents: row.annualCents.toString(),
+              })),
+            },
+          }))}
+          shared={{
+            totals: {
+              income: comparison.shared.totals.income.toString(),
+              operatingExpenses: comparison.shared.totals.operatingExpenses.toString(),
+              noi: comparison.shared.totals.noi.toString(),
+              otherPnlExpenses: comparison.shared.totals.otherPnlExpenses.toString(),
+              netPnl: comparison.shared.totals.netPnl.toString(),
+              cashFlow: comparison.shared.totals.cashFlow.toString(),
+            },
+            rows: comparison.shared.rows.map((row) => ({
+              category: {
+                id: row.category.id,
+                name: row.category.name,
+                kind: row.category.kind,
+                propertyId: row.category.propertyId,
+              },
+              annualCents: row.annualCents.toString(),
+            })),
+          }}
         />
       ) : focusWorksheet ? (
         <PropertyFinancialsPanel
