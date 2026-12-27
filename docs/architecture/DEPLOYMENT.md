@@ -59,5 +59,5 @@ Demo seed logins (`admin@pachtfolio.local`) only exist after seeding that databa
 
 ```bash
 npm run build          # local production compile
-# On Vercel: prisma generate && prisma migrate deploy && next build
+# On Vercel: prisma generate; migrate deploy only when VERCEL_ENV=production; next build
 ```
