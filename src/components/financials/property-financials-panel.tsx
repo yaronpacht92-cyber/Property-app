@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert } from "@/components/ui/alert";
+import { FinancialSpreadsheet } from "@/components/ui/financial-spreadsheet";
 import { formatCents, centsToInputDollars } from "@/lib/accounting/money";
 import { kindLabel } from "@/lib/accounting/defaults";
 import {
@@ -93,7 +94,7 @@ export function PropertyFinancialsPanel({
 }) {
   const [year, setYear] = useState(initialYear);
   const [view, setView] = useState<"pnl" | "transactions">("pnl");
-  const [mode, setMode] = useState<"year" | "month">("month");
+  const [mode, setMode] = useState<"year" | "month">("year");
   const [monthFocus, setMonthFocus] = useState(new Date().getMonth() + 1);
   const [editing, setEditing] = useState<{ categoryId: string; month: number } | null>(null);
   const [draft, setDraft] = useState("");
@@ -204,17 +205,17 @@ export function PropertyFinancialsPanel({
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              variant={mode === "month" ? "default" : "outline"}
-              onClick={() => setMode("month")}
-            >
-              By month
-            </Button>
-            <Button
-              type="button"
               variant={mode === "year" ? "default" : "outline"}
               onClick={() => setMode("year")}
             >
               Full year
+            </Button>
+            <Button
+              type="button"
+              variant={mode === "month" ? "default" : "outline"}
+              onClick={() => setMode("month")}
+            >
+              Single month
             </Button>
             {mode === "month" ? (
               <select
@@ -225,7 +226,7 @@ export function PropertyFinancialsPanel({
               >
                 {MONTHS.map((label, i) => (
                   <option key={label} value={i + 1}>
-                    {label} {year}
+                    {label}
                   </option>
                 ))}
               </select>
@@ -288,92 +289,144 @@ export function PropertyFinancialsPanel({
             </div>
           ) : null}
 
-          <div className="grid gap-3 rounded-2xl border border-[var(--border)] bg-[var(--muted)] p-4 sm:grid-cols-3">
-            <SummaryStat label="NOI" value={formatCents(BigInt(totals.noi))} />
-            <SummaryStat label="Net profit / loss" value={formatCents(BigInt(totals.netPnl))} />
-            <SummaryStat
-              label="Cash flow"
-              value={formatCents(BigInt(totals.cashFlow))}
-              emphasize
-            />
-          </div>
-
-          <div className="space-y-4">
-            {grouped.map((group) => (
-              <section
-                key={group.kind}
-                className="overflow-hidden rounded-2xl border border-[var(--border)] bg-white"
-              >
-                <h3 className="bg-[var(--surface)] px-4 py-3 text-sm font-semibold uppercase tracking-wide text-[var(--brand)]">
-                  {sectionTitle(group.kind)}
-                </h3>
-                <ul className="divide-y divide-[var(--border)]">
-                  {group.rows.map((row) => (
-                    <li key={row.category.id} className="px-4 py-3">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-lg font-medium">
-                          {row.category.name}
-                          {row.category.propertyId ? (
-                            <span className="ml-2 text-sm font-normal text-[var(--muted-foreground)]">
-                              (this property)
-                            </span>
-                          ) : null}
-                        </p>
-                        {mode === "month" ? (
-                          <MonthAmountButton
-                            row={row}
-                            month={monthFocus}
-                            canEdit={canEdit}
-                            isEditing={
-                              editing?.categoryId === row.category.id &&
-                              editing.month === monthFocus
-                            }
-                            onEdit={() => openCell(row, monthFocus)}
-                          />
-                        ) : (
-                          <p className="financial-table-cell-num text-lg font-semibold">
-                            {formatCents(BigInt(row.annualCents))}
-                            <span className="ml-2 text-sm font-normal text-[var(--muted-foreground)]">
-                              year
-                            </span>
-                          </p>
-                        )}
-                      </div>
-
-                      {mode === "year" ? (
-                        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
-                          {MONTHS.map((label, i) => {
-                            const month = i + 1;
-                            return (
-                              <MonthAmountButton
-                                key={month}
-                                row={row}
-                                month={month}
-                                label={label}
-                                canEdit={canEdit}
-                                isEditing={
-                                  editing?.categoryId === row.category.id &&
-                                  editing.month === month
-                                }
-                                onEdit={() => openCell(row, month)}
-                              />
-                            );
-                          })}
-                        </div>
-                      ) : null}
-                    </li>
+          <FinancialSpreadsheet caption={`Profit and loss spreadsheet for ${propertyLabel}`}>
+            <colgroup>
+              {mode === "year" ? (
+                <>
+                  <col style={{ width: "14%" }} />
+                  {MONTHS.map((label) => (
+                    <col key={label} style={{ width: "6.35%" }} />
                   ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-
+                  <col style={{ width: "9.8%" }} />
+                </>
+              ) : (
+                <>
+                  <col style={{ width: "55%" }} />
+                  <col style={{ width: "22%" }} />
+                  <col style={{ width: "23%" }} />
+                </>
+              )}
+            </colgroup>
+            <thead>
+              <tr>
+                <th className="financial-spreadsheet__label">Category</th>
+                {(mode === "year"
+                  ? MONTHS.map((m, i) => ({ label: m, month: i + 1 }))
+                  : [{ label: MONTHS[monthFocus - 1], month: monthFocus }]
+                ).map((col) => (
+                  <th key={col.month} className="financial-spreadsheet__num">
+                    {col.label}
+                  </th>
+                ))}
+                <th className="financial-spreadsheet__num">Year total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {grouped.map((group) => (
+                <FragmentSection
+                  key={group.kind}
+                  title={sectionTitle(group.kind)}
+                  colSpan={(mode === "year" ? 12 : 1) + 2}
+                >
+                  {group.rows.map((row) => (
+                    <tr key={row.category.id} className="border-t border-[var(--border)]">
+                      <td
+                        className="financial-spreadsheet__label"
+                        title={
+                          row.category.propertyId
+                            ? `${row.category.name} (this property)`
+                            : row.category.name
+                        }
+                      >
+                        {row.category.name}
+                        {row.category.propertyId ? (
+                          <span className="ml-1 text-[0.85em] font-normal text-[var(--muted-foreground)]">
+                            *
+                          </span>
+                        ) : null}
+                      </td>
+                      {(mode === "year" ? MONTHS.map((_, i) => i + 1) : [monthFocus]).map((m) => {
+                        const cell = row.cells[m];
+                        const isEditing =
+                          editing?.categoryId === row.category.id && editing.month === m;
+                        const blank =
+                          !cell.hasTransactions &&
+                          !cell.hasAdjustment &&
+                          cell.totalCents === "0";
+                        const display = blank ? "—" : formatCents(BigInt(cell.totalCents));
+                        return (
+                          <td key={m} className="financial-spreadsheet__num">
+                            <button
+                              type="button"
+                              className={`financial-spreadsheet__cell-btn ${blank ? "is-blank" : ""} ${
+                                cell.hasAdjustment ? "is-adjusted" : ""
+                              } ${isEditing ? "is-editing" : ""}`}
+                              onClick={() => openCell(row, m)}
+                              disabled={!canEdit}
+                              title={
+                                cell.hasAdjustment
+                                  ? `Includes worksheet adjustment of ${formatCents(BigInt(cell.adjustmentCents))}`
+                                  : blank
+                                    ? "Not entered"
+                                    : display
+                              }
+                            >
+                              {display}
+                            </button>
+                          </td>
+                        );
+                      })}
+                      <td
+                        className="financial-spreadsheet__num font-semibold"
+                        title={formatCents(BigInt(row.annualCents))}
+                      >
+                        {formatCents(BigInt(row.annualCents))}
+                      </td>
+                    </tr>
+                  ))}
+                </FragmentSection>
+              ))}
+              <tr className="border-t-2 border-[var(--border-strong)] bg-[var(--muted)]">
+                <td className="financial-spreadsheet__label font-semibold">
+                  Net operating income (NOI)
+                </td>
+                <td colSpan={mode === "year" ? 12 : 1} />
+                <td
+                  className="financial-spreadsheet__num font-semibold"
+                  title={formatCents(BigInt(totals.noi))}
+                >
+                  {formatCents(BigInt(totals.noi))}
+                </td>
+              </tr>
+              <tr className="bg-[var(--muted)]">
+                <td className="financial-spreadsheet__label font-semibold">Net profit / loss</td>
+                <td colSpan={mode === "year" ? 12 : 1} />
+                <td
+                  className="financial-spreadsheet__num font-semibold"
+                  title={formatCents(BigInt(totals.netPnl))}
+                >
+                  {formatCents(BigInt(totals.netPnl))}
+                </td>
+              </tr>
+              <tr className="bg-[var(--info-soft)]">
+                <td className="financial-spreadsheet__label font-semibold">
+                  Cash flow (excl. depreciation)
+                </td>
+                <td colSpan={mode === "year" ? 12 : 1} />
+                <td
+                  className="financial-spreadsheet__num font-semibold"
+                  title={formatCents(BigInt(totals.cashFlow))}
+                >
+                  {formatCents(BigInt(totals.cashFlow))}
+                </td>
+              </tr>
+            </tbody>
+          </FinancialSpreadsheet>
           <p className="text-sm text-[var(--muted-foreground)]">
-            Layout stays within the page width — no sideways scrolling. Use{" "}
-            <span className="font-medium">By month</span> for a simple category list, or{" "}
-            <span className="font-medium">Full year</span> to see every month stacked under each
-            category. Dotted underline = worksheet adjustment. Em dash = not entered. NOI, net
-            P&amp;L, and cash flow are calculated.
+            Full-year spreadsheet fits the page width on desktop and laptop screens. Dotted
+            underline = worksheet adjustment on top of transactions. Em dash = not entered. * =
+            property-specific category. Calculated rows (NOI, net P&amp;L, cash flow) cannot be
+            typed over.
           </p>
         </>
       ) : (
@@ -389,66 +442,28 @@ export function PropertyFinancialsPanel({
   );
 }
 
-function SummaryStat({
-  label,
-  value,
-  emphasize = false,
+function FragmentSection({
+  title,
+  children,
+  colSpan,
 }: {
-  label: string;
-  value: string;
-  emphasize?: boolean;
+  title: string;
+  children: React.ReactNode;
+  colSpan: number;
 }) {
+  const trailingCols = Math.max(colSpan - 1, 0);
   return (
-    <div className={emphasize ? "rounded-xl bg-[var(--info-soft)] px-3 py-2" : "px-1 py-1"}>
-      <p className="text-sm text-[var(--muted-foreground)]">{label}</p>
-      <p className="financial-table-cell-num text-xl font-semibold">{value}</p>
-    </div>
-  );
-}
-
-function MonthAmountButton({
-  row,
-  month,
-  label,
-  canEdit,
-  isEditing,
-  onEdit,
-}: {
-  row: Row;
-  month: number;
-  label?: string;
-  canEdit: boolean;
-  isEditing: boolean;
-  onEdit: () => void;
-}) {
-  const cell = row.cells[month];
-  const blank =
-    !cell.hasTransactions && !cell.hasAdjustment && cell.totalCents === "0";
-  return (
-    <button
-      type="button"
-      className={`financial-table-cell-num min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-right hover:bg-[var(--muted)] ${
-        blank ? "text-[var(--muted-foreground)]" : ""
-      } ${cell.hasAdjustment ? "font-semibold underline decoration-dotted" : ""} ${
-        isEditing ? "ring-2 ring-[var(--ring)]" : ""
-      }`}
-      onClick={onEdit}
-      disabled={!canEdit}
-      title={
-        cell.hasAdjustment
-          ? `Includes worksheet adjustment of ${formatCents(BigInt(cell.adjustmentCents))}`
-          : blank
-            ? "Not entered"
-            : "Click to edit"
-      }
-    >
-      {label ? (
-        <span className="mb-0.5 block text-left text-xs font-medium text-[var(--muted-foreground)] no-underline">
-          {label}
-        </span>
-      ) : null}
-      <span className="block text-base">{blank ? "—" : formatCents(BigInt(cell.totalCents))}</span>
-    </button>
+    <>
+      <tr className="bg-[var(--surface)]">
+        <td className="financial-spreadsheet__label px-1 py-1.5 text-[0.9em] font-semibold uppercase tracking-wide text-[var(--brand)]">
+          {title}
+        </td>
+        {trailingCols > 0 ? (
+          <td colSpan={trailingCols} className="bg-[var(--surface)]" aria-hidden />
+        ) : null}
+      </tr>
+      {children}
+    </>
   );
 }
 
