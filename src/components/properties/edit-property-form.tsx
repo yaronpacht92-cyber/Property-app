@@ -43,6 +43,12 @@ type Props = {
     lotSizeSqFt: string;
     yearBuilt: string;
     owners: OwnerDraft[];
+    tenant: {
+      name: string;
+      phone: string;
+      email: string;
+      notes: string;
+    };
   };
   ownershipEntities: OwnershipEntityOption[];
 };
@@ -309,6 +315,54 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
           />
         </div>
       </div>
+
+      <fieldset>
+        <legend className="mb-2 flex items-center text-lg font-semibold">
+          Tenant
+          <HelpTip text="Optional. Current renter contact details for this property. Clear the name to remove the saved tenant." />
+        </legend>
+        <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4">
+          <div className="space-y-2">
+            <Label htmlFor="tenantName">Tenant name</Label>
+            <Input
+              id="tenantName"
+              name="tenantName"
+              defaultValue={property.tenant.name}
+              placeholder="Example: Alex Rivera"
+            />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="tenantPhone">Tenant phone</Label>
+              <Input
+                id="tenantPhone"
+                name="tenantPhone"
+                defaultValue={property.tenant.phone}
+                placeholder="555-0100"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="tenantEmail">Tenant email</Label>
+              <Input
+                id="tenantEmail"
+                name="tenantEmail"
+                type="email"
+                defaultValue={property.tenant.email}
+                placeholder="tenant@example.com"
+              />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="tenantNotes">Tenant notes</Label>
+            <Input
+              id="tenantNotes"
+              name="tenantNotes"
+              defaultValue={property.tenant.notes}
+              placeholder="Optional notes"
+            />
+          </div>
+        </div>
+      </fieldset>
 
       <fieldset>
         <legend className="mb-2 text-lg font-semibold">Fixed monthly expenses</legend>

@@ -64,6 +64,10 @@ const basicSchema = z.object({
   managerCompany: z.string().optional(),
   managerPhone: z.string().optional(),
   managerEmail: z.string().email().optional().or(z.literal("")),
+  tenantName: z.string().optional(),
+  tenantPhone: z.string().optional(),
+  tenantEmail: z.string().email().optional().or(z.literal("")),
+  tenantNotes: z.string().optional(),
   insuranceCarrier: z.string().optional(),
   insurancePolicyNumber: z.string().optional(),
   insuranceRenewalDate: z.string().optional(),
@@ -318,6 +322,26 @@ export async function createPropertyAction(formData: FormData) {
       });
     }
 
+    if (data.tenantName?.trim()) {
+      const tenantContact = await prisma.contact.create({
+        data: {
+          organizationId,
+          name: data.tenantName.trim(),
+          phone: data.tenantPhone?.trim() || null,
+          email: data.tenantEmail?.trim() || null,
+          notes: data.tenantNotes?.trim() || null,
+        },
+      });
+      await prisma.propertyContact.create({
+        data: {
+          propertyId: property.id,
+          contactId: tenantContact.id,
+          role: "TENANT",
+          isEmergency: false,
+        },
+      });
+    }
+
     if (
       data.insuranceCarrier ||
       data.insurancePolicyNumber ||
@@ -461,6 +485,10 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   const lotSizeSqFt = intOrNull(String(formData.get("lotSizeSqFt") ?? ""));
   const yearBuilt = intOrNull(String(formData.get("yearBuilt") ?? ""));
   const ownersJson = String(formData.get("ownersJson") ?? "[]");
+  const tenantName = String(formData.get("tenantName") ?? "");
+  const tenantPhone = String(formData.get("tenantPhone") ?? "");
+  const tenantEmail = String(formData.get("tenantEmail") ?? "");
+  const tenantNotes = String(formData.get("tenantNotes") ?? "");
 
   if (!nickname || !streetAddress || !city || !state || !zipCode) {
     return { error: "Please fill in the required address fields." };
@@ -503,6 +531,16 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   });
 
   await replaceOwners(propertyId, parseOwners(ownersJson));
+
+  const tenantSave = await upsertPropertyTenantContact({
+    organizationId: session.user.organizationId,
+    propertyId,
+    name: tenantName,
+    phone: tenantPhone,
+    email: tenantEmail,
+    notes: tenantNotes,
+  });
+  if (tenantSave?.error) return { error: tenantSave.error };
 
   await syncLeaseExpirationReminder({
     organizationId: session.user.organizationId,
@@ -576,6 +614,73 @@ export async function overrideValuationAction(propertyId: string, formData: Form
 
   revalidatePath(`/properties/${propertyId}`);
   return { success: "Estimated value updated. This is still an estimate, not a guaranteed appraisal." };
+}
+
+/** Create, update, or clear the primary TENANT contact for a property. */
+async function upsertPropertyTenantContact(input: {
+  organizationId: string;
+  propertyId: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  notes?: string;
+}): Promise<{ error?: string } | void> {
+  const name = input.name.trim();
+  const phone = input.phone?.trim() || null;
+  const notes = input.notes?.trim() || null;
+  const emailRaw = input.email?.trim() || "";
+
+  let email: string | null = null;
+  if (emailRaw) {
+    const emailCheck = z.string().email().safeParse(emailRaw);
+    if (!emailCheck.success) {
+      return { error: "Please enter a valid tenant email address, or leave email blank." };
+    }
+    email = emailCheck.data;
+  }
+
+  const existing = await prisma.propertyContact.findFirst({
+    where: { propertyId: input.propertyId, role: "TENANT" },
+  });
+
+  if (!name) {
+    if (existing) {
+      await prisma.propertyContact.delete({ where: { id: existing.id } });
+      const remaining = await prisma.propertyContact.count({
+        where: { contactId: existing.contactId },
+      });
+      if (remaining === 0) {
+        await prisma.contact.delete({ where: { id: existing.contactId } }).catch(() => undefined);
+      }
+    }
+    return;
+  }
+
+  if (existing) {
+    await prisma.contact.update({
+      where: { id: existing.contactId },
+      data: { name, phone, email, notes },
+    });
+    return;
+  }
+
+  const contact = await prisma.contact.create({
+    data: {
+      organizationId: input.organizationId,
+      name,
+      phone,
+      email,
+      notes,
+    },
+  });
+  await prisma.propertyContact.create({
+    data: {
+      propertyId: input.propertyId,
+      contactId: contact.id,
+      role: "TENANT",
+      isEmergency: false,
+    },
+  });
 }
 
 export async function upsertPropertyManagerAction(propertyId: string, formData: FormData) {

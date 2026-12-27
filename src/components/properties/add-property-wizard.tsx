@@ -85,6 +85,10 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
     managerCompany: "",
     managerPhone: "",
     managerEmail: "",
+    tenantName: "",
+    tenantPhone: "",
+    tenantEmail: "",
+    tenantNotes: "",
     estimatedValue: "",
     assessedValue: "",
     annualTaxes: "",
@@ -471,26 +475,84 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
 
         {step === 2 ? (
           <>
-            <Field label="Property manager name">
-              <Input value={form.managerName} onChange={(e) => update("managerName", e.target.value)} />
-            </Field>
-            <Field label="Property manager company">
-              <Input
-                value={form.managerCompany}
-                onChange={(e) => update("managerCompany", e.target.value)}
-              />
-            </Field>
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Phone">
-                <Input value={form.managerPhone} onChange={(e) => update("managerPhone", e.target.value)} />
-              </Field>
-              <Field label="Email">
+            <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4">
+              <div>
+                <h3 className="text-xl font-semibold">Tenant (optional)</h3>
+                <p className="mt-1 text-lg text-[var(--muted-foreground)]">
+                  Add the current renter&apos;s contact details. You can leave this blank and fill it in
+                  later when editing the property.
+                </p>
+              </div>
+              <Field label="Tenant name">
                 <Input
-                  type="email"
-                  value={form.managerEmail}
-                  onChange={(e) => update("managerEmail", e.target.value)}
+                  value={form.tenantName}
+                  onChange={(e) => update("tenantName", e.target.value)}
+                  placeholder="Example: Alex Rivera"
                 />
               </Field>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Tenant phone">
+                  <Input
+                    value={form.tenantPhone}
+                    onChange={(e) => update("tenantPhone", e.target.value)}
+                    placeholder="555-0100"
+                  />
+                </Field>
+                <Field label="Tenant email">
+                  <Input
+                    type="email"
+                    value={form.tenantEmail}
+                    onChange={(e) => update("tenantEmail", e.target.value)}
+                    placeholder="tenant@example.com"
+                  />
+                </Field>
+              </div>
+              <Field
+                label="Tenant notes"
+                tip="Optional notes such as move-in date, pets, or preferred contact method."
+              >
+                <Textarea
+                  value={form.tenantNotes}
+                  onChange={(e) => update("tenantNotes", e.target.value)}
+                  placeholder="Optional"
+                />
+              </Field>
+            </div>
+
+            <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4">
+              <div>
+                <h3 className="text-xl font-semibold">Property manager (optional)</h3>
+                <p className="mt-1 text-lg text-[var(--muted-foreground)]">
+                  Who to call for day-to-day property management.
+                </p>
+              </div>
+              <Field label="Property manager name">
+                <Input
+                  value={form.managerName}
+                  onChange={(e) => update("managerName", e.target.value)}
+                />
+              </Field>
+              <Field label="Property manager company">
+                <Input
+                  value={form.managerCompany}
+                  onChange={(e) => update("managerCompany", e.target.value)}
+                />
+              </Field>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Phone">
+                  <Input
+                    value={form.managerPhone}
+                    onChange={(e) => update("managerPhone", e.target.value)}
+                  />
+                </Field>
+                <Field label="Email">
+                  <Input
+                    type="email"
+                    value={form.managerEmail}
+                    onChange={(e) => update("managerEmail", e.target.value)}
+                  />
+                </Field>
+              </div>
             </div>
           </>
         ) : null}
@@ -748,6 +810,7 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
               Lease: {form.leaseLengthMonths ? `${form.leaseLengthMonths} months` : "Length not set"}
               {form.leaseExpiresAt ? ` · Expires ${form.leaseExpiresAt}` : ""}
             </p>
+            <p>Tenant: {form.tenantName || "Not added yet"}</p>
             <p>Manager: {form.managerName || "Not added yet"}</p>
             <p>Estimated value: {form.estimatedValue || "Not added yet"}</p>
             <p>

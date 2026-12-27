@@ -26,6 +26,11 @@ export default async function EditPropertyPage({
       where: { id, organizationId: session.user.organizationId, deletedAt: null },
       include: {
         owners: { where: { deletedAt: null }, orderBy: { createdAt: "asc" } },
+        contacts: {
+          where: { role: "TENANT" },
+          include: { contact: true },
+          take: 1,
+        },
       },
     }),
     prisma.ownershipEntity.findMany({
@@ -34,6 +39,8 @@ export default async function EditPropertyPage({
     }),
   ]);
   if (!property) notFound();
+
+  const tenant = property.contacts[0]?.contact;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 animate-fade-up">
@@ -66,6 +73,12 @@ export default async function EditPropertyPage({
             phone: owner.phone || "",
             ownershipPercent: owner.ownershipPercent?.toString() || "",
           })),
+          tenant: {
+            name: tenant?.name || "",
+            phone: tenant?.phone || "",
+            email: tenant?.email || "",
+            notes: tenant?.notes || "",
+          },
         }}
         ownershipEntities={entities.map((entity) => ({
           id: entity.id,
