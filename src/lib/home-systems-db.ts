@@ -16,11 +16,23 @@ export async function ensurePropertyHomeSystemTable() {
       "systemKey" TEXT NOT NULL,
       "name" TEXT NOT NULL,
       "installYear" INTEGER,
+      "ageSource" TEXT,
+      "inspectionYear" INTEGER,
+      "estimatedAgeBand" TEXT,
       "sortOrder" INTEGER NOT NULL DEFAULT 0,
       "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
       "updatedAt" TIMESTAMP(3) NOT NULL,
       CONSTRAINT "PropertyHomeSystem_pkey" PRIMARY KEY ("id")
     )
+  `);
+  await prisma.$executeRawUnsafe(`
+    ALTER TABLE "PropertyHomeSystem" ADD COLUMN IF NOT EXISTS "ageSource" TEXT
+  `);
+  await prisma.$executeRawUnsafe(`
+    ALTER TABLE "PropertyHomeSystem" ADD COLUMN IF NOT EXISTS "inspectionYear" INTEGER
+  `);
+  await prisma.$executeRawUnsafe(`
+    ALTER TABLE "PropertyHomeSystem" ADD COLUMN IF NOT EXISTS "estimatedAgeBand" TEXT
   `);
   await prisma.$executeRawUnsafe(`
     CREATE UNIQUE INDEX IF NOT EXISTS "PropertyHomeSystem_propertyId_systemKey_key"

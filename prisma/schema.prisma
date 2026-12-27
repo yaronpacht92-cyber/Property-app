@@ -348,6 +348,12 @@ model PropertyHomeSystem {
   systemKey   String
   name        String
   installYear Int?
+  /** Roof only: exact install year vs estimated from inspection ("exact" | "estimated"). */
+  ageSource         String?
+  /** Roof only: year the roof condition/age was assessed. */
+  inspectionYear    Int?
+  /** Roof only: estimated age band at inspection (e.g. "5-10", "30+", "unknown"). */
+  estimatedAgeBand  String?
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

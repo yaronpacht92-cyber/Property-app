@@ -18,6 +18,9 @@ export async function HomeSystemsPanel({
     systemKey: string;
     name: string;
     installYear: number | null;
+    ageSource: string | null;
+    inspectionYear: number | null;
+    estimatedAgeBand: string | null;
     sortOrder: number;
   }> = [];
 
@@ -29,6 +32,9 @@ export async function HomeSystemsPanel({
         systemKey: true,
         name: true,
         installYear: true,
+        ageSource: true,
+        inspectionYear: true,
+        estimatedAgeBand: true,
         sortOrder: true,
       },
     });
