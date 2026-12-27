@@ -7,7 +7,21 @@ import { Label } from "@/components/ui/label";
 import { HelpTip } from "@/components/ui/help-tip";
 import { formatEin } from "@/lib/ein";
 import { OWNERSHIP_ENTITY_TYPES } from "@/lib/ownership-entity-types";
+import {
+  ADDITIONAL_INCOME_PRESETS,
+  type AdditionalIncomeDraft,
+} from "@/lib/accounting/property-income";
 import { updatePropertyBasicsAction } from "@/server/actions/properties";
+
+const PROPERTY_TYPES = [
+  { value: "RESIDENTIAL", label: "Residential" },
+  { value: "COMMERCIAL", label: "Commercial" },
+  { value: "VACANT_LAND", label: "Vacant Land" },
+  { value: "OTHER", label: "Other" },
+] as const;
+
+const selectClassName =
+  "min-h-14 w-full rounded-xl border-2 border-[var(--border-strong)] bg-white px-4 text-lg";
 
 type OwnerDraft = {
   name: string;
@@ -31,12 +45,18 @@ type Props = {
     city: string;
     state: string;
     zipCode: string;
+    propertyType: string;
+    dateAcquired: string;
+    purchasePrice: string;
     ownershipEntityId: string | null;
     monthlyRent: string;
     leaseLengthMonths: string;
     leaseExpiresAt: string;
     monthlyManagementFee: string;
     otherMonthlyExpenses: string;
+    estimatedValue: string;
+    assessedValue: string;
+    annualTaxes: string;
     bedrooms: string;
     bathrooms: string;
     squareFootage: string;
@@ -49,6 +69,20 @@ type Props = {
       email: string;
       notes: string;
     };
+    manager: {
+      name: string;
+      company: string;
+      phone: string;
+      email: string;
+    };
+    insurance: {
+      policyId: string;
+      carrier: string;
+      policyNumber: string;
+      premium: string;
+      renewalDate: string;
+    };
+    additionalIncome: AdditionalIncomeDraft[];
   };
   ownershipEntities: OwnershipEntityOption[];
 };
@@ -71,9 +105,24 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
       ? property.owners
       : [{ name: "", email: "", phone: "", ownershipPercent: "" }],
   );
+  const [additionalIncome, setAdditionalIncome] = useState<AdditionalIncomeDraft[]>(
+    property.additionalIncome.length
+      ? property.additionalIncome
+      : [{ name: "", monthlyAmount: "" }],
+  );
 
   function updateOwner(index: number, key: keyof OwnerDraft, value: string) {
     setOwners((prev) => prev.map((owner, i) => (i === index ? { ...owner, [key]: value } : owner)));
+  }
+
+  function updateAdditionalIncome(
+    index: number,
+    key: keyof AdditionalIncomeDraft,
+    value: string,
+  ) {
+    setAdditionalIncome((prev) =>
+      prev.map((row, i) => (i === index ? { ...row, [key]: value } : row)),
+    );
   }
 
   function selectExistingEntity(entity: OwnershipEntityOption) {
@@ -95,39 +144,84 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
           "ownersJson",
           JSON.stringify(owners.filter((owner) => owner.name.trim().length > 0)),
         );
+        formData.set(
+          "additionalIncomeJson",
+          JSON.stringify(
+            additionalIncome.filter((row) => row.name.trim() && row.monthlyAmount.trim()),
+          ),
+        );
         startTransition(async () => {
           const result = await updatePropertyBasicsAction(property.id, formData);
           if (result?.error) setError(result.error);
         });
       }}
     >
-      <div className="space-y-2">
-        <Label htmlFor="nickname">Property nickname</Label>
-        <Input id="nickname" name="nickname" defaultValue={property.nickname} required />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="streetAddress">Street address</Label>
-        <Input
-          id="streetAddress"
-          name="streetAddress"
-          defaultValue={property.streetAddress}
-          required
-        />
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
+      <fieldset className="space-y-4">
+        <legend className="mb-1 text-xl font-semibold">Basic information</legend>
         <div className="space-y-2">
-          <Label htmlFor="city">City</Label>
-          <Input id="city" name="city" defaultValue={property.city} required />
+          <Label htmlFor="nickname">Property nickname</Label>
+          <Input id="nickname" name="nickname" defaultValue={property.nickname} required />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="state">State</Label>
-          <Input id="state" name="state" defaultValue={property.state} required maxLength={2} />
+          <Label htmlFor="streetAddress">Street address</Label>
+          <Input
+            id="streetAddress"
+            name="streetAddress"
+            defaultValue={property.streetAddress}
+            required
+          />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="zipCode">ZIP code</Label>
-          <Input id="zipCode" name="zipCode" defaultValue={property.zipCode} required />
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="space-y-2">
+            <Label htmlFor="city">City</Label>
+            <Input id="city" name="city" defaultValue={property.city} required />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="state">State</Label>
+            <Input id="state" name="state" defaultValue={property.state} required maxLength={2} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="zipCode">ZIP code</Label>
+            <Input id="zipCode" name="zipCode" defaultValue={property.zipCode} required />
+          </div>
         </div>
-      </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="space-y-2">
+            <Label htmlFor="propertyType">Property type</Label>
+            <select
+              id="propertyType"
+              name="propertyType"
+              defaultValue={property.propertyType}
+              className={selectClassName}
+            >
+              {PROPERTY_TYPES.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="dateAcquired">Date acquired</Label>
+            <Input
+              id="dateAcquired"
+              name="dateAcquired"
+              type="date"
+              defaultValue={property.dateAcquired}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="purchasePrice">Purchase price</Label>
+            <Input
+              id="purchasePrice"
+              name="purchasePrice"
+              defaultValue={property.purchasePrice}
+              placeholder="Example: 325000"
+              inputMode="decimal"
+            />
+          </div>
+        </div>
+      </fieldset>
 
       <fieldset>
         <legend className="mb-2 flex items-center text-lg font-semibold">
@@ -195,7 +289,7 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
               id="newEntityType"
               value={newEntityType}
               onChange={(e) => setNewEntityType(e.target.value)}
-              className="min-h-14 w-full rounded-xl border-2 border-[var(--border-strong)] bg-white px-4 text-lg"
+              className={selectClassName}
             >
               {OWNERSHIP_ENTITY_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -291,31 +385,6 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
         ))}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="space-y-2">
-          <Label htmlFor="monthlyRent">Current monthly rent</Label>
-          <Input id="monthlyRent" name="monthlyRent" defaultValue={property.monthlyRent} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="leaseLengthMonths">Lease length (months)</Label>
-          <Input
-            id="leaseLengthMonths"
-            name="leaseLengthMonths"
-            defaultValue={property.leaseLengthMonths}
-            inputMode="numeric"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="leaseExpiresAt">Lease expiration date</Label>
-          <Input
-            id="leaseExpiresAt"
-            name="leaseExpiresAt"
-            type="date"
-            defaultValue={property.leaseExpiresAt}
-          />
-        </div>
-      </div>
-
       <fieldset>
         <legend className="mb-2 flex items-center text-lg font-semibold">
           Tenant
@@ -365,6 +434,151 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
       </fieldset>
 
       <fieldset>
+        <legend className="mb-2 text-lg font-semibold">Property manager</legend>
+        <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4">
+          <div className="space-y-2">
+            <Label htmlFor="managerName">Manager name</Label>
+            <Input
+              id="managerName"
+              name="managerName"
+              defaultValue={property.manager.name}
+              placeholder="Example: Jordan Lee"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="managerCompany">Company</Label>
+            <Input
+              id="managerCompany"
+              name="managerCompany"
+              defaultValue={property.manager.company}
+              placeholder="Optional"
+            />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="managerPhone">Phone</Label>
+              <Input
+                id="managerPhone"
+                name="managerPhone"
+                defaultValue={property.manager.phone}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="managerEmail">Email</Label>
+              <Input
+                id="managerEmail"
+                name="managerEmail"
+                type="email"
+                defaultValue={property.manager.email}
+              />
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-4">
+        <legend className="mb-1 text-xl font-semibold">Rent, lease, and income</legend>
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="space-y-2">
+            <Label htmlFor="monthlyRent">Current monthly rent</Label>
+            <Input id="monthlyRent" name="monthlyRent" defaultValue={property.monthlyRent} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="leaseLengthMonths">Lease length (months)</Label>
+            <Input
+              id="leaseLengthMonths"
+              name="leaseLengthMonths"
+              defaultValue={property.leaseLengthMonths}
+              inputMode="numeric"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="leaseExpiresAt">Lease expiration date</Label>
+            <Input
+              id="leaseExpiresAt"
+              name="leaseExpiresAt"
+              type="date"
+              defaultValue={property.leaseExpiresAt}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-semibold">Additional monthly income</h3>
+              <p className="mt-1 text-base text-[var(--muted-foreground)]">
+                Pet fees, late fees, and other income that sync into Financials.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="small"
+              onClick={() =>
+                setAdditionalIncome((prev) => [...prev, { name: "", monthlyAmount: "" }])
+              }
+            >
+              Add income source
+            </Button>
+          </div>
+          <div className="space-y-3">
+            {additionalIncome.map((row, index) => {
+              const preset = ADDITIONAL_INCOME_PRESETS.find((item) => item.name === row.name);
+              return (
+                <div
+                  key={`addl-${index}`}
+                  className="grid gap-3 rounded-xl border border-[var(--border)] p-3 md:grid-cols-[1.4fr_1fr_auto]"
+                >
+                  <div className="space-y-2">
+                    {index === 0 ? <Label>Income source</Label> : null}
+                    <Input
+                      value={row.name}
+                      onChange={(e) => updateAdditionalIncome(index, "name", e.target.value)}
+                      placeholder="Example: Parking income"
+                      list="edit-additional-income-presets"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    {index === 0 ? <Label>Amount / month</Label> : null}
+                    <Input
+                      value={row.monthlyAmount}
+                      onChange={(e) =>
+                        updateAdditionalIncome(index, "monthlyAmount", e.target.value)
+                      }
+                      placeholder={preset?.placeholder || "Example: 50"}
+                      inputMode="decimal"
+                    />
+                  </div>
+                  <div className={index === 0 ? "flex items-end" : "flex items-center"}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="small"
+                      onClick={() =>
+                        setAdditionalIncome((prev) =>
+                          prev.length === 1
+                            ? [{ name: "", monthlyAmount: "" }]
+                            : prev.filter((_, i) => i !== index),
+                        )
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <datalist id="edit-additional-income-presets">
+            {ADDITIONAL_INCOME_PRESETS.map((preset) => (
+              <option key={preset.name} value={preset.name} />
+            ))}
+          </datalist>
+        </div>
+      </fieldset>
+
+      <fieldset>
         <legend className="mb-2 text-lg font-semibold">Fixed monthly expenses</legend>
         <p className="mb-3 text-base text-[var(--muted-foreground)]">
           These sync into this property&apos;s Financials worksheet and the portfolio P&amp;L.
@@ -386,6 +600,43 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
               name="otherMonthlyExpenses"
               defaultValue={property.otherMonthlyExpenses}
               placeholder="HOA, utilities, etc."
+            />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-4">
+        <legend className="mb-1 text-xl font-semibold">Value and taxes</legend>
+        <div className="space-y-2">
+          <div className="flex items-center">
+            <Label htmlFor="estimatedValue">Current estimated market value</Label>
+            <HelpTip text="This is an estimate only. It is not a guaranteed appraisal. Saving a new value creates an updated valuation record." />
+          </div>
+          <Input
+            id="estimatedValue"
+            name="estimatedValue"
+            defaultValue={property.estimatedValue}
+            placeholder="Example: 425000"
+            inputMode="decimal"
+          />
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="assessedValue">Assessed value</Label>
+            <Input
+              id="assessedValue"
+              name="assessedValue"
+              defaultValue={property.assessedValue}
+              inputMode="decimal"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="annualTaxes">Annual property taxes</Label>
+            <Input
+              id="annualTaxes"
+              name="annualTaxes"
+              defaultValue={property.annualTaxes}
+              inputMode="decimal"
             />
           </div>
         </div>
@@ -440,6 +691,53 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
               defaultValue={property.lotSizeSqFt}
               inputMode="numeric"
             />
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 text-lg font-semibold">Insurance</legend>
+        <input type="hidden" name="insurancePolicyId" defaultValue={property.insurance.policyId} />
+        <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-white p-4">
+          <div className="space-y-2">
+            <Label htmlFor="insuranceCarrier">Insurance carrier</Label>
+            <Input
+              id="insuranceCarrier"
+              name="insuranceCarrier"
+              defaultValue={property.insurance.carrier}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="insurancePolicyNumber">Policy number</Label>
+            <Input
+              id="insurancePolicyNumber"
+              name="insurancePolicyNumber"
+              defaultValue={property.insurance.policyNumber}
+            />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <div className="flex items-center">
+                <Label htmlFor="insurancePremium">Annual premium</Label>
+                <HelpTip text="Yearly cost of the policy. Financials uses this for portfolio planning." />
+              </div>
+              <Input
+                id="insurancePremium"
+                name="insurancePremium"
+                defaultValue={property.insurance.premium}
+                inputMode="decimal"
+                placeholder="2400"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="insuranceRenewalDate">Renewal date</Label>
+              <Input
+                id="insuranceRenewalDate"
+                name="insuranceRenewalDate"
+                type="date"
+                defaultValue={property.insurance.renewalDate}
+              />
+            </div>
           </div>
         </div>
       </fieldset>

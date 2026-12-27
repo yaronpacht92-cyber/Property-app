@@ -469,6 +469,16 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   const city = String(formData.get("city") ?? "").trim();
   const state = String(formData.get("state") ?? "").trim().toUpperCase();
   const zipCode = String(formData.get("zipCode") ?? "").trim();
+  const propertyTypeRaw = String(formData.get("propertyType") ?? "").trim();
+  const propertyType =
+    propertyTypeRaw === "RESIDENTIAL" ||
+    propertyTypeRaw === "COMMERCIAL" ||
+    propertyTypeRaw === "VACANT_LAND" ||
+    propertyTypeRaw === "OTHER"
+      ? propertyTypeRaw
+      : property.propertyType;
+  const dateAcquiredRaw = String(formData.get("dateAcquired") ?? "").trim();
+  const purchasePrice = money(String(formData.get("purchasePrice") ?? ""));
   const ownershipMode = String(formData.get("ownershipMode") ?? "existing");
   const ownershipEntityIdRaw = String(formData.get("ownershipEntityId") ?? "");
   const newEntityName = String(formData.get("newEntityName") ?? "");
@@ -479,16 +489,29 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   const leaseExpiresAtRaw = String(formData.get("leaseExpiresAt") ?? "");
   const monthlyManagementFee = money(String(formData.get("monthlyManagementFee") ?? ""));
   const otherMonthlyExpenses = money(String(formData.get("otherMonthlyExpenses") ?? ""));
+  const estimatedValue = money(String(formData.get("estimatedValue") ?? ""));
+  const assessedValue = money(String(formData.get("assessedValue") ?? ""));
+  const annualTaxes = money(String(formData.get("annualTaxes") ?? ""));
   const bedrooms = intOrNull(String(formData.get("bedrooms") ?? ""));
   const bathrooms = decimalOrNull(String(formData.get("bathrooms") ?? ""));
   const squareFootage = intOrNull(String(formData.get("squareFootage") ?? ""));
   const lotSizeSqFt = intOrNull(String(formData.get("lotSizeSqFt") ?? ""));
   const yearBuilt = intOrNull(String(formData.get("yearBuilt") ?? ""));
   const ownersJson = String(formData.get("ownersJson") ?? "[]");
+  const additionalIncomeJson = String(formData.get("additionalIncomeJson") ?? "[]");
   const tenantName = String(formData.get("tenantName") ?? "");
   const tenantPhone = String(formData.get("tenantPhone") ?? "");
   const tenantEmail = String(formData.get("tenantEmail") ?? "");
   const tenantNotes = String(formData.get("tenantNotes") ?? "");
+  const managerName = String(formData.get("managerName") ?? "");
+  const managerCompany = String(formData.get("managerCompany") ?? "");
+  const managerPhone = String(formData.get("managerPhone") ?? "");
+  const managerEmail = String(formData.get("managerEmail") ?? "");
+  const insurancePolicyId = String(formData.get("insurancePolicyId") ?? "").trim();
+  const insuranceCarrier = String(formData.get("insuranceCarrier") ?? "").trim();
+  const insurancePolicyNumber = String(formData.get("insurancePolicyNumber") ?? "").trim();
+  const insurancePremium = money(String(formData.get("insurancePremium") ?? ""));
+  const insuranceRenewalRaw = String(formData.get("insuranceRenewalDate") ?? "").trim();
 
   if (!nickname || !streetAddress || !city || !state || !zipCode) {
     return { error: "Please fill in the required address fields." };
@@ -515,6 +538,9 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
       city,
       state,
       zipCode,
+      propertyType,
+      dateAcquired: dateAcquiredRaw ? new Date(dateAcquiredRaw) : null,
+      purchasePrice,
       ownershipEntityId,
       monthlyRent,
       leaseLengthMonths,
@@ -542,6 +568,119 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   });
   if (tenantSave?.error) return { error: tenantSave.error };
 
+  const managerSave = await upsertPropertyManagerContact({
+    organizationId: session.user.organizationId,
+    propertyId,
+    name: managerName,
+    company: managerCompany,
+    phone: managerPhone,
+    email: managerEmail,
+  });
+  if (managerSave?.error) return { error: managerSave.error };
+
+  if (estimatedValue != null) {
+    const latestValuation = await prisma.propertyValuation.findFirst({
+      where: { propertyId },
+      orderBy: { createdAt: "desc" },
+      select: { estimatedValue: true },
+    });
+    const previous =
+      latestValuation?.estimatedValue == null
+        ? null
+        : Number(latestValuation.estimatedValue.toString());
+    if (previous == null || previous !== estimatedValue) {
+      await prisma.propertyValuation.create({
+        data: {
+          propertyId,
+          estimatedValue,
+          source: "Manual entry",
+          sourceUpdatedAt: new Date(),
+          isEstimated: true,
+          isManualOverride: true,
+          createdById: session.user.id,
+        },
+      });
+    }
+  }
+
+  if (assessedValue != null || annualTaxes != null) {
+    const latestTax = await prisma.propertyTaxRecord.findFirst({
+      where: { propertyId },
+      orderBy: { createdAt: "desc" },
+    });
+    if (latestTax) {
+      await prisma.propertyTaxRecord.update({
+        where: { id: latestTax.id },
+        data: {
+          assessedValue: assessedValue ?? latestTax.assessedValue,
+          annualTax: annualTaxes ?? latestTax.annualTax,
+          source: "manual",
+          isManualOverride: true,
+          sourceUpdatedAt: new Date(),
+        },
+      });
+    } else {
+      await prisma.propertyTaxRecord.create({
+        data: {
+          propertyId,
+          assessedValue,
+          annualTax: annualTaxes,
+          source: "manual",
+          isManualOverride: true,
+          sourceUpdatedAt: new Date(),
+        },
+      });
+    }
+  }
+
+  const insuranceRenewalDate = insuranceRenewalRaw ? new Date(insuranceRenewalRaw) : null;
+  const hasInsuranceInput =
+    Boolean(insuranceCarrier) ||
+    Boolean(insurancePolicyNumber) ||
+    insurancePremium != null ||
+    Boolean(insuranceRenewalDate);
+  if (hasInsuranceInput) {
+    const status = insuranceStatusFor(insuranceRenewalDate);
+    const payload = {
+      carrier: insuranceCarrier || null,
+      policyNumber: insurancePolicyNumber || null,
+      premium: insurancePremium,
+      renewalDate: insuranceRenewalDate,
+      status,
+      deletedAt: null as Date | null,
+    };
+    if (insurancePolicyId) {
+      const existing = await prisma.insurancePolicy.findFirst({
+        where: {
+          id: insurancePolicyId,
+          propertyId,
+          deletedAt: null,
+        },
+      });
+      if (existing) {
+        await prisma.insurancePolicy.update({
+          where: { id: existing.id },
+          data: payload,
+        });
+      } else {
+        await prisma.insurancePolicy.create({
+          data: { propertyId, ...payload },
+        });
+      }
+    } else {
+      await prisma.insurancePolicy.create({
+        data: { propertyId, ...payload },
+      });
+    }
+    await syncInsuranceRenewalReminder({
+      organizationId: session.user.organizationId,
+      propertyId,
+      propertyNickname: nickname,
+      renewalDate: insuranceRenewalDate,
+      assignedToId: session.user.id,
+    });
+  }
+
   await syncLeaseExpirationReminder({
     organizationId: session.user.organizationId,
     propertyId,
@@ -550,11 +689,15 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
     assignedToId: session.user.id,
   });
 
+  const additionalIncome = parseAdditionalIncomeJson(additionalIncomeJson).filter(
+    (row) => row.name.trim() && row.monthlyAmount.trim(),
+  );
   await syncPropertyProfileToWorksheet({
     organizationId: session.user.organizationId,
     propertyId,
     year: new Date().getUTCFullYear(),
     userId: session.user.id,
+    additionalIncome,
   });
 
   await writeAuditLog({
@@ -567,6 +710,7 @@ export async function updatePropertyBasicsAction(propertyId: string, formData: F
   });
 
   revalidatePath(`/properties/${propertyId}`);
+  revalidatePath(`/properties/${propertyId}/edit`);
   revalidatePath("/reminders");
   revalidatePath("/financials");
   revalidatePath("/home");
@@ -679,6 +823,77 @@ async function upsertPropertyTenantContact(input: {
       contactId: contact.id,
       role: "TENANT",
       isEmergency: false,
+    },
+  });
+}
+
+/** Create, update, or clear the primary PROPERTY_MANAGER contact for a property. */
+async function upsertPropertyManagerContact(input: {
+  organizationId: string;
+  propertyId: string;
+  name: string;
+  company?: string;
+  phone?: string;
+  email?: string;
+}): Promise<{ error?: string } | void> {
+  const name = input.name.trim();
+  const company = input.company?.trim() || null;
+  const phone = input.phone?.trim() || null;
+  const emailRaw = input.email?.trim() || "";
+
+  let email: string | null = null;
+  if (emailRaw) {
+    const emailCheck = z.string().email().safeParse(emailRaw);
+    if (!emailCheck.success) {
+      return { error: "Please enter a valid property manager email, or leave email blank." };
+    }
+    email = emailCheck.data;
+  }
+
+  const existing = await prisma.propertyContact.findFirst({
+    where: { propertyId: input.propertyId, role: "PROPERTY_MANAGER" },
+  });
+
+  if (!name) {
+    if (existing) {
+      await prisma.propertyContact.delete({ where: { id: existing.id } });
+      const remaining = await prisma.propertyContact.count({
+        where: { contactId: existing.contactId },
+      });
+      if (remaining === 0) {
+        await prisma.contact.delete({ where: { id: existing.contactId } }).catch(() => undefined);
+      }
+    }
+    return;
+  }
+
+  if (existing) {
+    await prisma.contact.update({
+      where: { id: existing.contactId },
+      data: { name, company, phone, email },
+    });
+    await prisma.propertyContact.update({
+      where: { id: existing.id },
+      data: { isEmergency: true },
+    });
+    return;
+  }
+
+  const contact = await prisma.contact.create({
+    data: {
+      organizationId: input.organizationId,
+      name,
+      company,
+      phone,
+      email,
+    },
+  });
+  await prisma.propertyContact.create({
+    data: {
+      propertyId: input.propertyId,
+      contactId: contact.id,
+      role: "PROPERTY_MANAGER",
+      isEmergency: true,
     },
   });
 }
