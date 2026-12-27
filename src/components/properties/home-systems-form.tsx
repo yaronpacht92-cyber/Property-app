@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,9 +49,15 @@ export function HomeSystemsForm({
   const [pending, startTransition] = useTransition();
   const currentYear = useMemo(() => new Date().getFullYear(), []);
   const initialSignature = useMemo(() => systemsSignature(initialSystems), [initialSystems]);
+  const skipNextServerSync = useRef(false);
 
-  // Keep local draft aligned when the server refreshes after save/navigation.
+  // Keep local draft aligned when the server refreshes after navigation.
+  // Skip the immediate post-save refresh so the form does not flash empty/exact.
   useEffect(() => {
+    if (skipNextServerSync.current) {
+      skipNextServerSync.current = false;
+      return;
+    }
     setSystems(initialSystems);
   }, [initialSignature, initialSystems]);
 
@@ -137,7 +143,8 @@ export function HomeSystemsForm({
   return (
     <form
       className="space-y-5 rounded-2xl border border-[var(--border)] bg-white p-5"
-      action={() => {
+      onSubmit={(event) => {
+        event.preventDefault();
         startTransition(async () => {
           const data = new FormData();
           data.set("systemsJson", JSON.stringify(systems));
@@ -146,6 +153,7 @@ export function HomeSystemsForm({
             setError(result.error);
             setMessage(null);
           } else {
+            skipNextServerSync.current = true;
             setMessage(result?.success || "Home systems saved.");
             setError(null);
           }
