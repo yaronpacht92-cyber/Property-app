@@ -307,7 +307,7 @@ a {
 .portfolio-grid__viewport {
   width: 100%;
   min-width: 0;
-  max-height: min(70vh, 44rem);
+  max-height: min(78vh, 52rem);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -404,17 +404,27 @@ a {
   background: #eef2f7;
 }
 
+.portfolio-grid__table tfoot th,
+.portfolio-grid__table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+}
+
 .portfolio-grid__row--total .portfolio-grid__property,
 .portfolio-grid__row--total .portfolio-grid__value {
-  background: var(--muted);
+  background: #e8eef5;
   font-weight: 700;
-  border-top: 2px solid var(--border-strong);
+  border-top: 3px solid var(--brand, #1f4b7a);
+  box-shadow: 0 -2px 0 rgba(31, 75, 122, 0.12);
 }
 
 .portfolio-grid__row--total .portfolio-grid__value--summary {
-  background: #e2eaf3;
+  background: #d9e4f0;
 }
 
 .portfolio-grid__property--total {
-  background: var(--muted) !important;
+  background: #e8eef5 !important;
+  left: 0;
+  z-index: 6 !important;
 }

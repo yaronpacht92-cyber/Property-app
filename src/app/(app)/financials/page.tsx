@@ -38,11 +38,12 @@ export default async function FinancialsPage({
     session.user.roleKey,
   );
 
+  // Match the Properties list: every non-deleted portfolio property, including
+  // those with blank financials. Optional ownership entity filter still applies.
   const [properties, entities] = await Promise.all([
     prisma.property.findMany({
       where: {
         ...propertyFilter,
-        status: "ACTIVE",
         ...(params.entityId ? { ownershipEntityId: params.entityId } : {}),
       },
       select: {
@@ -119,7 +120,10 @@ export default async function FinancialsPage({
         <div>
           <h1 className="text-4xl font-semibold md:text-5xl">Portfolio Profit &amp; Loss</h1>
           <p className="mt-2 text-xl text-[var(--muted-foreground)]">
-            Cash-basis management reporting. Edit any property from here or open its Financials tab.
+            Cash-basis management reporting for {properties.length} propert
+            {properties.length === 1 ? "y" : "ies"}
+            {params.entityId ? " in the selected ownership filter" : " in the portfolio"}. Edit any
+            property from here or open its Financials tab.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -3,9 +3,19 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
 import { formatCents } from "@/lib/accounting/money";
-import { DEFAULT_LEDGER_CATEGORIES } from "@/lib/accounting/defaults";
+import {
+  buildPortfolioMetricColumns,
+  formatPortfolioRatio,
+  portfolioCategoryKey,
+  ratioFromTotals,
+  sheetMetricCents,
+  sumPortfolioMetricCents,
+  sumPortfolioSheetTotals,
+  type PortfolioMetricColumn,
+  type PortfolioSheet,
+} from "@/lib/accounting/portfolio-grid";
 
-type Sheet = {
+type SheetWire = {
   totals: {
     income: string;
     operatingExpenses: string;
@@ -20,35 +30,6 @@ type Sheet = {
   }>;
 };
 
-type MetricColumn =
-  | { type: "category"; key: string; label: string; kind: string; sortOrder: number }
-  | { type: "summary"; key: keyof Sheet["totals"]; label: string; sortOrder: number };
-
-const KIND_RANK: Record<string, number> = {
-  INCOME: 1,
-  OPERATING_EXPENSE: 2,
-  OTHER_PNL_EXPENSE: 3,
-  NON_PNL_CASH: 4,
-};
-
-const SUMMARY_COLUMNS: Array<Extract<MetricColumn, { type: "summary" }>> = [
-  { type: "summary", key: "income", label: "Income (total)", sortOrder: 9000 },
-  { type: "summary", key: "operatingExpenses", label: "Operating expenses (total)", sortOrder: 9010 },
-  { type: "summary", key: "noi", label: "NOI", sortOrder: 9020 },
-  { type: "summary", key: "otherPnlExpenses", label: "Other P&L (total)", sortOrder: 9030 },
-  { type: "summary", key: "netPnl", label: "Net profit / loss", sortOrder: 9040 },
-  { type: "summary", key: "cashFlow", label: "Cash flow", sortOrder: 9050 },
-];
-
-function categoryKey(kind: string, name: string) {
-  return `${kind}::${name}`;
-}
-
-function defaultSortOrder(kind: string, name: string) {
-  const match = DEFAULT_LEDGER_CATEGORIES.find((c) => c.kind === kind && c.name === name);
-  return match?.sortOrder ?? 5000 + (KIND_RANK[kind] ?? 9) * 100;
-}
-
 function asCents(value: string | undefined): bigint {
   if (!value) return BigInt(0);
   try {
@@ -56,6 +37,39 @@ function asCents(value: string | undefined): bigint {
   } catch {
     return BigInt(0);
   }
+}
+
+function toSheet(wire: SheetWire | undefined): PortfolioSheet | undefined {
+  if (!wire) return undefined;
+  return {
+    totals: {
+      income: asCents(wire.totals.income),
+      operatingExpenses: asCents(wire.totals.operatingExpenses),
+      noi: asCents(wire.totals.noi),
+      otherPnlExpenses: asCents(wire.totals.otherPnlExpenses),
+      netPnl: asCents(wire.totals.netPnl),
+      cashFlow: asCents(wire.totals.cashFlow),
+    },
+    rows: wire.rows.map((row) => ({
+      category: { name: row.category.name, kind: row.category.kind },
+      annualCents: asCents(row.annualCents),
+    })),
+  };
+}
+
+function displayForColumn(sheet: PortfolioSheet | undefined, column: PortfolioMetricColumn): string {
+  if (column.type === "ratio") {
+    const totals = sheet?.totals ?? {
+      income: BigInt(0),
+      operatingExpenses: BigInt(0),
+      noi: BigInt(0),
+      otherPnlExpenses: BigInt(0),
+      netPnl: BigInt(0),
+      cashFlow: BigInt(0),
+    };
+    return formatPortfolioRatio(ratioFromTotals(totals, column.key));
+  }
+  return formatCents(sheetMetricCents(sheet, column));
 }
 
 export function PortfolioComparison({
@@ -66,39 +80,19 @@ export function PortfolioComparison({
 }: {
   year: number;
   properties: Array<{ id: string; nickname: string }>;
-  worksheets: Array<{ propertyId: string; sheet: Sheet }>;
-  shared: Sheet;
+  worksheets: Array<{ propertyId: string; sheet: SheetWire }>;
+  shared: SheetWire;
 }) {
-  const byId = useMemo(() => new Map(worksheets.map((w) => [w.propertyId, w.sheet])), [worksheets]);
+  const byId = useMemo(() => new Map(worksheets.map((w) => [w.propertyId, toSheet(w.sheet)!])), [worksheets]);
+  const sharedSheet = useMemo(() => toSheet(shared)!, [shared]);
   const topScrollRef = useRef<HTMLDivElement>(null);
   const mainScrollRef = useRef<HTMLDivElement>(null);
   const syncing = useRef(false);
 
   const metricColumns = useMemo(() => {
-    const categoryMap = new Map<string, Extract<MetricColumn, { type: "category" }>>();
-    const sheets = [...worksheets.map((w) => w.sheet), shared];
-    for (const sheet of sheets) {
-      for (const row of sheet.rows) {
-        const key = categoryKey(row.category.kind, row.category.name);
-        if (!categoryMap.has(key)) {
-          categoryMap.set(key, {
-            type: "category",
-            key,
-            label: row.category.name,
-            kind: row.category.kind,
-            sortOrder: defaultSortOrder(row.category.kind, row.category.name),
-          });
-        }
-      }
-    }
-    const categories = [...categoryMap.values()].sort((a, b) => {
-      const kindDiff = (KIND_RANK[a.kind] ?? 99) - (KIND_RANK[b.kind] ?? 99);
-      if (kindDiff !== 0) return kindDiff;
-      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
-      return a.label.localeCompare(b.label);
-    });
-    return [...categories, ...SUMMARY_COLUMNS];
-  }, [worksheets, shared]);
+    const sheets = [...worksheets.map((w) => toSheet(w.sheet)!), sharedSheet];
+    return buildPortfolioMetricColumns(sheets);
+  }, [worksheets, sharedSheet]);
 
   const propertyRows = useMemo(() => {
     return [
@@ -113,35 +107,27 @@ export function PortfolioComparison({
         id: "shared",
         label: "Shared overhead",
         href: `/financials?view=shared&year=${year}`,
-        sheet: shared,
+        sheet: sharedSheet,
         isShared: true,
       },
     ];
-  }, [properties, byId, shared, year]);
+  }, [properties, byId, sharedSheet, year]);
 
-  function valueFor(sheet: Sheet | undefined, column: MetricColumn): bigint {
-    if (!sheet) return BigInt(0);
-    if (column.type === "summary") return asCents(sheet.totals[column.key]);
-    const row = sheet.rows.find(
-      (r) => categoryKey(r.category.kind, r.category.name) === column.key,
-    );
-    return asCents(row?.annualCents);
-  }
-
-  const portfolioTotals = useMemo(() => {
-    const totals: Record<string, bigint> = {};
+  const portfolioTotalsSheet = useMemo(() => {
+    const sheets = propertyRows.map((row) => row.sheet);
+    const totals = sumPortfolioSheetTotals(sheets);
+    const categoryMap = new Map<string, { category: { name: string; kind: string }; annualCents: bigint }>();
     for (const col of metricColumns) {
-      totals[col.key] = propertyRows.reduce((sum, row) => {
-        const sheet = row.sheet;
-        if (!sheet) return sum;
-        if (col.type === "summary") return sum + asCents(sheet.totals[col.key]);
-        const match = sheet.rows.find(
-          (r) => categoryKey(r.category.kind, r.category.name) === col.key,
-        );
-        return sum + asCents(match?.annualCents);
-      }, BigInt(0));
+      if (col.type !== "category") continue;
+      categoryMap.set(col.key, {
+        category: { name: col.label, kind: col.kind },
+        annualCents: sumPortfolioMetricCents(sheets, col),
+      });
     }
-    return totals;
+    return {
+      totals,
+      rows: [...categoryMap.values()],
+    } satisfies PortfolioSheet;
   }, [metricColumns, propertyRows]);
 
   useEffect(() => {
@@ -185,8 +171,9 @@ export function PortfolioComparison({
       <div>
         <h2 className="text-2xl font-semibold">{year} portfolio comparison</h2>
         <p className="mt-1 text-[var(--muted-foreground)]">
-          Properties down the left, financial metrics across the top. Scroll sideways to compare every
-          category; property names and headers stay pinned.
+          Showing all {properties.length} propert{properties.length === 1 ? "y" : "ies"} in this view,
+          including any with incomplete or blank financials. Metrics across the top; Portfolio total stays
+          pinned at the bottom.
         </p>
       </div>
 
@@ -209,7 +196,9 @@ export function PortfolioComparison({
                   <th
                     key={col.key}
                     className={`portfolio-grid__metric ${
-                      col.type === "summary" ? "portfolio-grid__metric--summary" : ""
+                      col.type === "summary" || col.type === "ratio"
+                        ? "portfolio-grid__metric--summary"
+                        : ""
                     }`}
                     title={col.label}
                   >
@@ -227,13 +216,14 @@ export function PortfolioComparison({
                     </Link>
                   </th>
                   {metricColumns.map((col) => {
-                    const amount = valueFor(row.sheet, col);
-                    const display = formatCents(amount);
+                    const display = displayForColumn(row.sheet, col);
                     return (
                       <td
                         key={col.key}
                         className={`portfolio-grid__value ${
-                          col.type === "summary" ? "portfolio-grid__value--summary" : ""
+                          col.type === "summary" || col.type === "ratio"
+                            ? "portfolio-grid__value--summary"
+                            : ""
                         }`}
                         title={display}
                       >
@@ -245,18 +235,21 @@ export function PortfolioComparison({
                   })}
                 </tr>
               ))}
+            </tbody>
+            <tfoot>
               <tr className="portfolio-grid__row--total">
                 <th scope="row" className="portfolio-grid__property portfolio-grid__property--total">
                   Portfolio total
                 </th>
                 {metricColumns.map((col) => {
-                  const amount = portfolioTotals[col.key] ?? BigInt(0);
-                  const display = formatCents(amount);
+                  const display = displayForColumn(portfolioTotalsSheet, col);
                   return (
                     <td
                       key={col.key}
                       className={`portfolio-grid__value portfolio-grid__value--total ${
-                        col.type === "summary" ? "portfolio-grid__value--summary" : ""
+                        col.type === "summary" || col.type === "ratio"
+                          ? "portfolio-grid__value--summary"
+                          : ""
                       }`}
                       title={display}
                     >
@@ -265,17 +258,20 @@ export function PortfolioComparison({
                   );
                 })}
               </tr>
-            </tbody>
+            </tfoot>
           </table>
         </div>
       </div>
 
       <p className="text-sm text-[var(--muted-foreground)]">
-        Horizontal scrollbars appear above and below the grid. Click a property name or amount to open
-        that property&apos;s worksheet. Shared overhead is tracked once and never auto-copied onto
-        properties. Portfolio totals sum the property and shared rows using the same annual figures as
-        each worksheet.
+        Portfolio total sums every property row plus shared overhead using the same annual figures as each
+        worksheet. Percentage columns (OpEx / income %, NOI margin %) are calculated from those combined
+        dollar totals — not by adding each property&apos;s percentage. Click a property name or amount to
+        open that worksheet. Ownership filters above still apply when selected.
       </p>
     </div>
   );
 }
+
+// Re-export helper key for tests / callers that previously imported from this module shape.
+export { portfolioCategoryKey };

@@ -17,7 +17,6 @@ export async function GET(request: Request) {
   const properties = await prisma.property.findMany({
     where: {
       organizationId: session.user.organizationId,
-      status: "ACTIVE",
       deletedAt: null,
       ...(entityId ? { ownershipEntityId: entityId } : {}),
     },
@@ -78,6 +77,33 @@ export async function GET(request: Request) {
       centsToNumber(s.otherPnlExpenses),
       centsToNumber(s.netPnl),
       centsToNumber(s.cashFlow),
+    ].join(","),
+  );
+
+  const portfolioIncome =
+    comparison.worksheets.reduce((sum, w) => sum + w.sheet.totals.income, BigInt(0)) + s.income;
+  const portfolioOpex =
+    comparison.worksheets.reduce((sum, w) => sum + w.sheet.totals.operatingExpenses, BigInt(0)) +
+    s.operatingExpenses;
+  const portfolioNoi =
+    comparison.worksheets.reduce((sum, w) => sum + w.sheet.totals.noi, BigInt(0)) + s.noi;
+  const portfolioOther =
+    comparison.worksheets.reduce((sum, w) => sum + w.sheet.totals.otherPnlExpenses, BigInt(0)) +
+    s.otherPnlExpenses;
+  const portfolioNet =
+    comparison.worksheets.reduce((sum, w) => sum + w.sheet.totals.netPnl, BigInt(0)) + s.netPnl;
+  const portfolioCash =
+    comparison.worksheets.reduce((sum, w) => sum + w.sheet.totals.cashFlow, BigInt(0)) + s.cashFlow;
+
+  lines.push(
+    [
+      csv("Portfolio total"),
+      centsToNumber(portfolioIncome),
+      centsToNumber(portfolioOpex),
+      centsToNumber(portfolioNoi),
+      centsToNumber(portfolioOther),
+      centsToNumber(portfolioNet),
+      centsToNumber(portfolioCash),
     ].join(","),
   );
 

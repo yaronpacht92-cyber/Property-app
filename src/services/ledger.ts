@@ -746,15 +746,48 @@ export async function buildPortfolioYearComparison(input: {
   year: number;
   propertyIds: string[];
 }) {
+  // Build each property independently so one worksheet failure cannot drop
+  // the rest of the portfolio from the comparison grid.
   const worksheets = await Promise.all(
-    input.propertyIds.map(async (propertyId) => ({
-      propertyId,
-      sheet: await buildPropertyYearWorksheet({
-        organizationId: input.organizationId,
-        propertyId,
-        year: input.year,
-      }),
-    })),
+    input.propertyIds.map(async (propertyId) => {
+      try {
+        const sheet = await buildPropertyYearWorksheet({
+          organizationId: input.organizationId,
+          propertyId,
+          year: input.year,
+        });
+        return { propertyId, sheet };
+      } catch (error) {
+        console.error("portfolio_property_worksheet_failed", { propertyId, year: input.year, error });
+        try {
+          const sheet = await buildPropertyYearWorksheet({
+            organizationId: input.organizationId,
+            propertyId,
+            year: input.year,
+            skipProfileSync: true,
+          });
+          return { propertyId, sheet };
+        } catch (retryError) {
+          console.error("portfolio_property_worksheet_retry_failed", {
+            propertyId,
+            year: input.year,
+            error: retryError,
+          });
+          const months = Array.from({ length: 12 }, (_, i) => i + 1);
+          const zeroTotals = computePeriodTotals([]);
+          return {
+            propertyId,
+            sheet: {
+              year: input.year,
+              months,
+              rows: [],
+              totals: zeroTotals,
+              monthlyTotals: months.map(() => zeroTotals),
+            },
+          };
+        }
+      }
+    }),
   );
 
   const shared = await buildPropertyYearWorksheet({
