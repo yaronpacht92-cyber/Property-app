@@ -227,6 +227,24 @@ export async function createCategoryAction(formData: FormData) {
     _max: { sortOrder: true },
   });
 
+  const existing = await prisma.ledgerCategory.findFirst({
+    where: {
+      organizationId: session.user.organizationId,
+      archivedAt: null,
+      kind,
+      name: { equals: name, mode: "insensitive" },
+      ...(propertyId
+        ? { OR: [{ propertyId: null }, { propertyId }] }
+        : { propertyId: null }),
+    },
+    orderBy: [{ propertyId: "asc" }, { isSystemDefault: "desc" }, { createdAt: "asc" }],
+  });
+  if (existing) {
+    return {
+      error: `A category named “${existing.name}” already exists. Use that row instead of adding another.`,
+    };
+  }
+
   const category = await prisma.ledgerCategory.create({
     data: {
       organizationId: session.user.organizationId,

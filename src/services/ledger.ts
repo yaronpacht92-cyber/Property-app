@@ -14,7 +14,11 @@ import {
   signedMonthlyCentsForLine,
   type ProfileMoney,
 } from "@/lib/accounting/property-profile-sync";
-import type { LedgerCategoryKind } from "@prisma/client";
+import {
+  dedupeCategoriesByNameKind,
+  isHiddenWorksheetCategory,
+} from "@/lib/accounting/category-cleanup";
+import type { LedgerCategory, LedgerCategoryKind } from "@prisma/client";
 
 const keptIncomeNames = new Set(
   DEFAULT_INCOME_CATEGORY_NAMES.map((name) => name.toLowerCase()),
@@ -36,74 +40,173 @@ export async function ensureDefaultCategories(organizationId: string) {
         isSystemDefault: true,
       })),
     });
-    return;
+  } else {
+    const byName = new Map(existingDefaults.map((c) => [c.name.toLowerCase(), c]));
+
+    // Hide default income categories that are no longer in the starter list.
+    // Historical transactions stay; archived categories simply leave the worksheet.
+    const retireIds = existingDefaults
+      .filter(
+        (c) =>
+          c.kind === "INCOME" &&
+          !c.archivedAt &&
+          !keptIncomeNames.has(c.name.toLowerCase()),
+      )
+      .map((c) => c.id);
+
+    if (retireIds.length) {
+      await prisma.ledgerCategory.updateMany({
+        where: { id: { in: retireIds } },
+        data: { archivedAt: new Date() },
+      });
+    }
+
+    // Ensure current default categories exist (e.g. Pet fees on older orgs).
+    const missing = DEFAULT_LEDGER_CATEGORIES.filter(
+      (seed) => !byName.has(seed.name.toLowerCase()),
+    );
+    if (missing.length) {
+      await prisma.ledgerCategory.createMany({
+        data: missing.map((c) => ({
+          organizationId,
+          name: c.name,
+          kind: c.kind,
+          sortOrder: c.sortOrder,
+          isSystemDefault: true,
+        })),
+      });
+    }
+
+    // Restore kept defaults if they were archived earlier.
+    const restoreIds = existingDefaults
+      .filter(
+        (c) =>
+          c.archivedAt &&
+          DEFAULT_LEDGER_CATEGORIES.some(
+            (seed) => seed.name.toLowerCase() === c.name.toLowerCase(),
+          ),
+      )
+      .map((c) => c.id);
+    if (restoreIds.length) {
+      await prisma.ledgerCategory.updateMany({
+        where: { id: { in: restoreIds } },
+        data: { archivedAt: null },
+      });
+    }
+
+    // Keep income sort order aligned with the starter list.
+    for (const seed of DEFAULT_LEDGER_CATEGORIES.filter((c) => c.kind === "INCOME")) {
+      const existing = byName.get(seed.name.toLowerCase());
+      if (!existing) continue;
+      await prisma.ledgerCategory.update({
+        where: { id: existing.id },
+        data: { sortOrder: seed.sortOrder, kind: seed.kind },
+      });
+    }
   }
 
-  const byName = new Map(existingDefaults.map((c) => [c.name.toLowerCase(), c]));
+  await cleanupWorksheetCategories(organizationId);
+}
 
-  // Hide default income categories that are no longer in the starter list.
-  // Historical transactions stay; archived categories simply leave the worksheet.
-  const retireIds = existingDefaults
-    .filter(
-      (c) =>
-        c.kind === "INCOME" &&
-        !c.archivedAt &&
-        !keptIncomeNames.has(c.name.toLowerCase()),
-    )
-    .map((c) => c.id);
+/**
+ * Archive Quicken import categories and consolidate duplicate name+kind rows
+ * (e.g. multiple "Pet fees") onto one canonical category.
+ */
+export async function cleanupWorksheetCategories(organizationId: string) {
+  const active = await prisma.ledgerCategory.findMany({
+    where: { organizationId, archivedAt: null },
+    select: {
+      id: true,
+      name: true,
+      kind: true,
+      propertyId: true,
+      isSystemDefault: true,
+      createdAt: true,
+    },
+  });
 
-  if (retireIds.length) {
+  const hideIds = active.filter((c) => isHiddenWorksheetCategory(c.name)).map((c) => c.id);
+  if (hideIds.length) {
     await prisma.ledgerCategory.updateMany({
-      where: { id: { in: retireIds } },
-      data: { archivedAt: new Date() },
+      where: { id: { in: hideIds } },
+      data: { archivedAt: new Date(), hiddenByDefault: true },
     });
   }
 
-  // Ensure current default categories exist (e.g. Pet fees on older orgs).
-  const missing = DEFAULT_LEDGER_CATEGORIES.filter(
-    (seed) => !byName.has(seed.name.toLowerCase()),
-  );
-  if (missing.length) {
-    await prisma.ledgerCategory.createMany({
-      data: missing.map((c) => ({
+  const remaining = active.filter((c) => !hideIds.includes(c.id));
+  const { duplicates } = dedupeCategoriesByNameKind(remaining);
+
+  for (const { canonical, extras } of duplicates) {
+    for (const extra of extras) {
+      await reassignCategoryReferences({
         organizationId,
-        name: c.name,
-        kind: c.kind,
-        sortOrder: c.sortOrder,
-        isSystemDefault: true,
-      })),
-    });
+        fromCategoryId: extra.id,
+        toCategoryId: canonical.id,
+      });
+      await prisma.ledgerCategory.update({
+        where: { id: extra.id },
+        data: {
+          archivedAt: new Date(),
+          mapsToCategoryId: canonical.id,
+          hiddenByDefault: true,
+        },
+      });
+    }
   }
+}
 
-  // Restore kept defaults if they were archived earlier.
-  const restoreIds = existingDefaults
-    .filter(
-      (c) =>
-        c.archivedAt &&
-        DEFAULT_LEDGER_CATEGORIES.some((seed) => seed.name.toLowerCase() === c.name.toLowerCase()),
-    )
-    .map((c) => c.id);
-  if (restoreIds.length) {
-    await prisma.ledgerCategory.updateMany({
-      where: { id: { in: restoreIds } },
-      data: { archivedAt: null },
-    });
-  }
+async function reassignCategoryReferences(input: {
+  organizationId: string;
+  fromCategoryId: string;
+  toCategoryId: string;
+}) {
+  if (input.fromCategoryId === input.toCategoryId) return;
 
-  // Keep income sort order aligned with the starter list.
-  for (const seed of DEFAULT_LEDGER_CATEGORIES.filter((c) => c.kind === "INCOME")) {
-    const existing = byName.get(seed.name.toLowerCase());
-    if (!existing) continue;
-    await prisma.ledgerCategory.update({
-      where: { id: existing.id },
-      data: { sortOrder: seed.sortOrder, kind: seed.kind },
+  await prisma.ledgerSplit.updateMany({
+    where: { categoryId: input.fromCategoryId },
+    data: { categoryId: input.toCategoryId },
+  });
+
+  const adjustments = await prisma.monthlyWorksheetAdjustment.findMany({
+    where: {
+      organizationId: input.organizationId,
+      categoryId: input.fromCategoryId,
+    },
+  });
+
+  for (const adj of adjustments) {
+    const existing = await prisma.monthlyWorksheetAdjustment.findFirst({
+      where: {
+        organizationId: adj.organizationId,
+        propertyId: adj.propertyId,
+        categoryId: input.toCategoryId,
+        year: adj.year,
+        month: adj.month,
+      },
     });
+    if (existing) {
+      await prisma.monthlyWorksheetAdjustment.update({
+        where: { id: existing.id },
+        data: { adjustmentCents: existing.adjustmentCents + adj.adjustmentCents },
+      });
+      await prisma.monthlyWorksheetAdjustment.delete({ where: { id: adj.id } });
+    } else {
+      await prisma.monthlyWorksheetAdjustment.update({
+        where: { id: adj.id },
+        data: { categoryId: input.toCategoryId },
+      });
+    }
   }
+}
+
+function filterWorksheetCategories(categories: LedgerCategory[]) {
+  const withoutHidden = categories.filter((c) => !isHiddenWorksheetCategory(c.name));
+  return dedupeCategoriesByNameKind(withoutHidden).visible;
 }
 
 export async function listCategoriesForProperty(organizationId: string, propertyId: string) {
   await ensureDefaultCategories(organizationId);
-  return prisma.ledgerCategory.findMany({
+  const categories = await prisma.ledgerCategory.findMany({
     where: {
       organizationId,
       archivedAt: null,
@@ -111,14 +214,16 @@ export async function listCategoriesForProperty(organizationId: string, property
     },
     orderBy: [{ kind: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
   });
+  return filterWorksheetCategories(categories);
 }
 
 export async function listPortfolioCategories(organizationId: string) {
   await ensureDefaultCategories(organizationId);
-  return prisma.ledgerCategory.findMany({
+  const categories = await prisma.ledgerCategory.findMany({
     where: { organizationId, archivedAt: null },
     orderBy: [{ kind: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
   });
+  return filterWorksheetCategories(categories);
 }
 
 type DateRange = { start: Date; end: Date };
@@ -341,6 +446,39 @@ async function resolveCategoryForProfileLine(input: {
   name: string;
   kind: LedgerCategoryKind;
 }) {
+  const defaultSeed = DEFAULT_LEDGER_CATEGORIES.find(
+    (seed) =>
+      seed.kind === input.kind && seed.name.toLowerCase() === input.name.trim().toLowerCase(),
+  );
+
+  // Starter categories (Pet fees, Late fees, etc.) must stay org-wide so worksheets
+  // never show a property-scoped duplicate alongside the default row.
+  if (defaultSeed) {
+    let category = await prisma.ledgerCategory.findFirst({
+      where: {
+        organizationId: input.organizationId,
+        propertyId: null,
+        archivedAt: null,
+        kind: input.kind,
+        name: { equals: defaultSeed.name, mode: "insensitive" },
+      },
+      orderBy: [{ isSystemDefault: "desc" }, { createdAt: "asc" }],
+    });
+    if (!category) {
+      category = await prisma.ledgerCategory.create({
+        data: {
+          organizationId: input.organizationId,
+          propertyId: null,
+          name: defaultSeed.name,
+          kind: defaultSeed.kind,
+          sortOrder: defaultSeed.sortOrder,
+          isSystemDefault: true,
+        },
+      });
+    }
+    return category;
+  }
+
   let category = await prisma.ledgerCategory.findFirst({
     where: {
       organizationId: input.organizationId,
@@ -349,7 +487,8 @@ async function resolveCategoryForProfileLine(input: {
       name: { equals: input.name, mode: "insensitive" },
       OR: [{ propertyId: null }, { propertyId: input.propertyId }],
     },
-    orderBy: [{ propertyId: "desc" }, { sortOrder: "asc" }],
+    // Prefer org-wide shared categories before creating property-scoped ones.
+    orderBy: [{ propertyId: "asc" }, { sortOrder: "asc" }],
   });
 
   if (!category) {
@@ -365,7 +504,7 @@ async function resolveCategoryForProfileLine(input: {
       data: {
         organizationId: input.organizationId,
         propertyId: input.propertyId,
-        name: input.name,
+        name: input.name.trim(),
         kind: input.kind,
         sortOrder: (maxSort._max.sortOrder ?? 40) + 10,
         isSystemDefault: false,
