@@ -412,15 +412,16 @@ function FragmentSection({
   children: React.ReactNode;
   colSpan: number;
 }) {
+  const trailingCols = Math.max(colSpan - 1, 0);
   return (
     <>
       <tr className="bg-[var(--surface)]">
-        <td
-          colSpan={colSpan}
-          className="bg-[var(--surface)] px-3 py-2 text-sm font-semibold uppercase tracking-wide text-[var(--brand)]"
-        >
+        <td className="bg-[var(--surface)] px-3 py-2 text-sm font-semibold uppercase tracking-wide text-[var(--brand)]">
           {title}
         </td>
+        {trailingCols > 0 ? (
+          <td colSpan={trailingCols} className="bg-[var(--surface)]" aria-hidden />
+        ) : null}
       </tr>
       {children}
     </>
