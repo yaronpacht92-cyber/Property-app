@@ -14,6 +14,7 @@ import {
   type AdditionalIncomeDraft,
 } from "@/lib/accounting/property-income";
 import { formatEin, isValidEin } from "@/lib/ein";
+import { OWNERSHIP_ENTITY_TYPES } from "@/lib/ownership-entity-types";
 
 const STEPS = [
   "Basic Information",
@@ -30,8 +31,6 @@ const TYPES = [
   { value: "VACANT_LAND", label: "Vacant Land" },
   { value: "OTHER", label: "Other" },
 ];
-
-const ENTITY_TYPES = ["Trust", "LLC", "Corporation", "Partnership", "Individual", "Other"];
 
 type OwnerDraft = {
   name: string;
@@ -309,7 +308,7 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
             <fieldset>
               <legend className="mb-2 flex items-center text-lg font-semibold">
                 Ownership entity
-                <HelpTip text="Choose the trust, LLC, or other legal entity that holds the property. You can also add a new entity." />
+                <HelpTip text="Choose the trust, LLC, IRA, or other legal entity that holds the property. You can also add a new entity." />
               </legend>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -376,7 +375,7 @@ export function AddPropertyWizard({ ownershipEntities }: Props) {
                     value={form.newEntityType}
                     onChange={(e) => update("newEntityType", e.target.value)}
                   >
-                    {ENTITY_TYPES.map((type) => (
+                    {OWNERSHIP_ENTITY_TYPES.map((type) => (
                       <option key={type} value={type}>
                         {type}
                       </option>

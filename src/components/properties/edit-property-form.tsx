@@ -6,9 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HelpTip } from "@/components/ui/help-tip";
 import { formatEin } from "@/lib/ein";
+import { OWNERSHIP_ENTITY_TYPES } from "@/lib/ownership-entity-types";
 import { updatePropertyBasicsAction } from "@/server/actions/properties";
-
-const ENTITY_TYPES = ["Trust", "LLC", "Corporation", "Partnership", "Individual", "Other"];
 
 type OwnerDraft = {
   name: string;
@@ -127,7 +126,7 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
       <fieldset>
         <legend className="mb-2 flex items-center text-lg font-semibold">
           Ownership entity
-          <HelpTip text="Choose the trust, LLC, or other legal entity that holds the property." />
+          <HelpTip text="Choose the trust, LLC, IRA, or other legal entity that holds the property." />
         </legend>
         <div className="flex flex-wrap gap-2">
           <button
@@ -192,7 +191,7 @@ export function EditPropertyForm({ property, ownershipEntities }: Props) {
               onChange={(e) => setNewEntityType(e.target.value)}
               className="min-h-14 w-full rounded-xl border-2 border-[var(--border-strong)] bg-white px-4 text-lg"
             >
-              {ENTITY_TYPES.map((type) => (
+              {OWNERSHIP_ENTITY_TYPES.map((type) => (
                 <option key={type} value={type}>
                   {type}
                 </option>
